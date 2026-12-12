@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Парсер клиентов</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7385;
+    --border: #e2e6ee;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --ok: #15803d;
+    --ok-bg: #f0fdf4;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 60px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0 0 18px; color: var(--muted); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card h2 { font-size: 16px; margin: 0 0 12px; }
+
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); }
+  .grid .span2 { grid-column: span 2; }
+  .grid .span4 { grid-column: span 4; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  input[type=text], input[type=password], input[type=number], input[type=search], select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid #bfd3fe; border-color: var(--accent); }
+
+  .keyrow { display: flex; gap: 8px; }
+  .keyrow input { flex: 1; min-width: 0; }
+
+  button {
+    font: inherit;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { background: #f3f4f6; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  button.danger { color: var(--danger); border-color: #fecaca; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+
+  .msg { padding: 10px 14px; border-radius: 8px; margin-top: 12px; font-size: 14px; display: none; }
+  .msg.show { display: block; }
+  .msg.error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+  .msg.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+
+  .progress { margin-top: 14px; display: none; }
+  .progress.show { display: block; }
+  .bar { height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+  .progress .ptext { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; }
+  .filters .f { min-width: 140px; }
+  .filters .f.grow { flex: 1; min-width: 200px; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; margin: 0; padding: 10px 0; cursor: pointer; }
+  .check input { width: 18px; height: 18px; }
+
+  .stats { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th {
+    background: #f9fafb;
+    font-size: 13px;
+    color: #374151;
+    position: sticky; top: 0;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  th:hover { background: #f1f3f7; }
+  th .arrow { color: var(--accent); font-size: 11px; margin-left: 3px; }
+  tbody tr:hover { background: #f8faff; }
+  td a { color: var(--accent); text-decoration: none; word-break: break-all; }
+  td a:hover { text-decoration: underline; }
+  td.num { white-space: nowrap; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  .tag { display: inline-block; font-size: 12px; background: #eef2ff; color: #3730a3; padding: 1px 8px; border-radius: 99px; }
+  .closed { color: var(--danger); font-size: 12px; }
+
+  details summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+  details ol { padding-left: 20px; font-size: 14px; }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+    .grid .span2, .grid .span4 { grid-column: span 2; }
+  }
+  @media (max-width: 700px) {
+    .wrap { padding: 14px 10px 40px; }
+    header h1 { font-size: 22px; }
+    .card { padding: 14px; }
+    .grid { grid-template-columns: 1fr; }
+    .grid .span2, .grid .span4 { grid-column: span 1; }
+    .actions button { flex: 1; }
+    .filters .f { flex: 1 1 45%; min-width: 0; }
+
+    /* Таблица превращается в карточки */
+    .table-wrap { border: none; background: transparent; overflow: visible; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    thead { display: none; }
+    tbody tr {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      padding: 8px 4px;
+    }
+    td { border: none; padding: 4px 10px; display: flex; gap: 10px; }
+    td::before {
+      content: attr(data-label);
+      flex: 0 0 90px;
+      color: var(--muted);
+      font-size: 12px;
+      padding-top: 2px;
+    }
+    td.name-cell { font-weight: 600; font-size: 15px; }
+    td.name-cell::before { display: none; }
+    td.idx { display: none; }
+    .sort-mobile { display: flex !important; }
+  }
+  .sort-mobile { display: none; gap: 8px; margin-bottom: 10px; }
+  .sort-mobile select { flex: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🔎 Парсер клиентов</h1>
+    <p>Поиск компаний по нише и городу через Google Places API с экспортом в Excel и CSV.</p>
+  </header>
+
+  <!-- Ключ API -->
+  <section class="card">
+    <h2>1. Ключ Google API</h2>
+    <label for="apiKey">API-ключ (хранится только в этом браузере, в localStorage)</label>
+    <div class="keyrow">
+      <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
+      <button type="button" id="toggleKey" title="Показать / скрыть">👁</button>
+      <button type="button" id="saveKey">Сохранить</button>
+    </div>
+    <div class="hint">Нужны включённые <b>Maps JavaScript API</b> и <b>Places API (New)</b>. Ключ стоит ограничить по HTTP referrer.</div>
+    <div id="keyMsg" class="msg"></div>
+  </section>
+
+  <!-- Форма поиска -->
+  <section class="card">
+    <h2>2. Параметры поиска</h2>
+    <form id="searchForm" autocomplete="off">
+      <div class="grid">
+        <div class="span2">
+          <label for="query">Ниша / запрос</label>
+          <input type="text" id="query" placeholder="например: стоматологии" required>
+        </div>
+        <div class="span2">
+          <label for="cities">Город или регион (можно несколько через запятую)</label>
+          <input type="text" id="cities" placeholder="например: Киев, Львов, Одесса" required>
+        </div>
+        <div>
+          <label for="lang">Язык результатов</label>
+          <select id="lang">
+            <option value="uk">Украинский</option>
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+            <option value="pl">Polski</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+        <div>
+          <label for="region">Страна (код региона)</label>
+          <select id="region">
+            <option value="ua">Украина (UA)</option>
+            <option value="">Не указывать</option>
+            <option value="pl">Польша (PL)</option>
+            <option value="de">Германия (DE)</option>
+            <option value="kz">Казахстан (KZ)</option>
+            <option value="md">Молдова (MD)</option>
+            <option value="us">США (US)</option>
+          </select>
+        </div>
+        <div>
+          <label for="maxResults">Максимум на город</label>
+          <select id="maxResults">
+            <option value="20">20</option>
+            <option value="40">40</option>
+            <option value="60" selected>60</option>
+          </select>
+        </div>
+        <div>
+          <label for="skipClosed">Пропускать закрытые</label>
+          <select id="skipClosed">
+            <option value="1" selected>Да</option>
+            <option value="0">Нет</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="searchBtn">Найти</button>
+        <button type="button" class="danger" id="stopBtn" disabled>Остановить</button>
+        <label class="check" style="margin-left:4px">
+          <input type="checkbox" id="appendMode"> добавлять к текущим результатам
+        </label>
+      </div>
+      <div class="progress" id="progress">
+        <div class="bar"><div id="barFill"></div></div>
+        <div class="ptext" id="progressText"></div>
+      </div>
+      <div id="searchMsg" class="msg"></div>
+    </form>
+  </section>
+
+  <!-- Результаты -->
+  <section class="card">
+    <h2>3. Результаты</h2>
+    <div class="filters">
+      <div class="f grow">
+        <label for="textFilter">Поиск в таблице</label>
+        <input type="search" id="textFilter" placeholder="название, адрес, телефон…">
+      </div>
+      <div class="f">
+        <label for="minRating">Мин. рейтинг</label>
+        <select id="minRating">
+          <option value="0">любой</option>
+          <option value="3">от 3.0</option>
+          <option value="3.5">от 3.5</option>
+          <option value="4">от 4.0</option>
+          <option value="4.5">от 4.5</option>
+        </select>
+      </div>
+      <div class="f">
+        <label for="minReviews">Мин. отзывов</label>
+        <input type="number" id="minReviews" min="0" value="0">
+      </div>
+      <label class="check"><input type="checkbox" id="onlySite"> только с сайтом</label>
+      <label class="check"><input type="checkbox" id="onlyPhone"> только с телефоном</label>
+    </div>
+    <div class="actions">
+      <button type="button" id="exportXlsx" disabled>⬇ Excel (.xlsx)</button>
+      <button type="button" id="exportCsv" disabled>⬇ CSV</button>
+      <button type="button" class="danger" id="clearBtn" disabled>Очистить</button>
+    </div>
+    <p class="stats" id="stats">Пока пусто — запустите поиск.</p>
+  </section>
+
+  <div class="sort-mobile" id="sortMobile">
+    <select id="sortMobileSelect"></select>
+    <button type="button" id="sortMobileDir">↓</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"><tr><td class="empty" colspan="11">Нет данных</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Константы ---------- */
+  const LS_KEY = 'clientParser.apiKey';
+  const LS_FORM = 'clientParser.form';
+  const PAGE_SIZE = 20; // максимум для одного запроса Text Search
+  const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+
+  const FIELDS = [
+    'id', 'displayName', 'formattedAddress', 'nationalPhoneNumber', 'internationalPhoneNumber',
+    'websiteURI', 'rating', 'userRatingCount', 'primaryTypeDisplayName', 'googleMapsURI',
+    'businessStatus', 'location'
+  ];
+
+  const COLUMNS = [
+    { key: 'idx',      title: '#',          sortable: false },
+    { key: 'name',     title: 'Название' },
+    { key: 'category', title: 'Категория' },
+    { key: 'address',  title: 'Адрес' },
+    { key: 'phone',    title: 'Телефон' },
+    { key: 'website',  title: 'Сайт' },
+    { key: 'rating',   title: 'Рейтинг',  numeric: true },
+    { key: 'reviews',  title: 'Отзывы',   numeric: true },
+    { key: 'city',     title: 'Город (поиск)' },
+    { key: 'mapsUrl',  title: 'Google Maps', sortable: false },
+  ];
+
+  /* ---------- Состояние ---------- */
+  const state = {
+    rows: new Map(),       // place_id -> row
+    duplicates: 0,
+    sortKey: null,
+    sortDir: 1,
+    abort: false,
+    running: false,
+    authFailed: false,
+    loadedKey: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- localStorage (безопасно) ---------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  /* ---------- Сообщения ---------- */
+  function showMsg(el, type, html) {
+    el.className = 'msg show ' + type;
+    el.innerHTML = html;
+  }
+  function hideMsg(el) { el.className = 'msg'; el.innerHTML = ''; }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* ---------- Загрузка Google Maps JS API ---------- */
+  function loadGoogleMaps(key, language, region) {
+    if (window.google && window.google.maps && window.google.maps.importLibrary) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      // Вызывается Google при неверном/ограниченном ключе
+      window.gm_authFailure = () => {
+        state.authFailed = true;
+        showMsg($('searchMsg'), 'error',
+          '<b>Ключ API отклонён Google.</b> Проверьте: ключ скопирован полностью; включены Maps JavaScript API и Places API (New); ' +
+          'к проекту привязан платёжный аккаунт; в ограничениях ключа разрешён этот адрес сайта (HTTP referrer: <code>' +
+          esc(location.origin || 'file://') + '/*</code>). После исправления обновите страницу.');
+        finishSearch();
+      };
+      window.__gmapsReady = () => resolve();
+      const params = new URLSearchParams({
+        key, v: 'weekly', loading: 'async', callback: '__gmapsReady', language: language || 'uk',
+      });
+      if (region) params.set('region', region);
+      const s = document.createElement('script');
+      s.src = 'https://maps.googleapis.com/maps/api/js?' + params.toString();
+      s.async = true;
+      s.onerror = () => reject(new Error('NETWORK: не удалось загрузить Google Maps API. Проверьте интернет или блокировщик рекламы.'));
+      document.head.appendChild(s);
+      setTimeout(() => reject(new Error('NETWORK: Google Maps API не загрузился за 20 секунд.')), 20000);
+    });
+  }
+
+  /* ---------- Перевод ошибок в понятный текст ---------- */
+  function humanError(err) {
+    const raw = (err && (err.message || err.toString())) || 'Неизвестная ошибка';
+    const m = raw.toUpperCase();
+    if (state.authFailed || m.includes('INVALID_KEY') || m.includes('API KEY NOT VALID') || m.includes('API_KEY_INVALID')) {
+      return '<b>Неверный API-ключ.</b> Проверьте ключ и ограничения по HTTP referrer.';
+    }
+    if (m.includes('RESOURCE_EXHAUSTED') || m.includes('OVER_QUERY_LIMIT') || m.includes('QUOTA') || m.includes('RATE')) {
+      return '<b>Превышен лимит запросов.</b> Подождите минуту или увеличьте квоту в Google Cloud Console (APIs &amp; Services → Places API (New) → Quotas).';
+    }
+    if (m.includes('BILLING')) {
+      return '<b>Не подключён биллинг.</b> Привяжите платёжный аккаунт к проекту в Google Cloud (бесплатный лимит всё равно действует).';
+    }
+    if (m.includes('NOT_ACTIVATED') || m.includes('HAS NOT BEEN USED') || m.includes('IS DISABLED') || m.includes('SERVICE_DISABLED')) {
+      return '<b>Places API (New) не включён</b> в вашем проекте Google Cloud. Включите его в APIs &amp; Services → Library и подождите 1–2 минуты.';
+    }
+    if (m.includes('PERMISSION_DENIED') || m.includes('REQUEST_DENIED') || m.includes('REFERER') || m.includes('REFERRER')) {
+      return '<b>Доступ запрещён.</b> Скорее всего, ключ ограничен по HTTP referrer или по списку API — добавьте этот сайт (<code>' +
+        esc(location.origin) + '/*</code>) и Places API (New) в разрешённые.';
+    }
+    if (m.startsWith('NETWORK')) return esc(raw.replace(/^NETWORK:\s*/, ''));
+    return 'Ошибка: ' + esc(raw);
+  }
+
+  /* ---------- Поиск ---------- */
+  function placeToRow(p, city) {
+    const name = p.displayName || '';
+    return {
+      id: p.id,
+      name: typeof name === 'string' ? name : (name.text || ''),
+      category: p.primaryTypeDisplayName || '',
+      address: p.formattedAddress || '',
+      phone: p.internationalPhoneNumber || p.nationalPhoneNumber || '',
+      website: p.websiteURI || '',
+      rating: typeof p.rating === 'number' ? p.rating : null,
+      reviews: typeof p.userRatingCount === 'number' ? p.userRatingCount : null,
+      city,
+      mapsUrl: p.googleMapsURI || (p.id ? 'https://www.google.com/maps/place/?q=place_id:' + p.id : ''),
+      status: p.businessStatus || '',
+    };
+  }
+
+  // Добавить результаты с дедупликацией по place_id. Возвращает число новых.
+  function addPlaces(places, city, skipClosed) {
+    let added = 0;
+    for (const p of places || []) {
+      if (!p || !p.id) continue;
+      if (skipClosed && (p.businessStatus === 'CLOSED_PERMANENTLY')) continue;
+      if (state.rows.has(p.id)) { state.duplicates++; continue; }
+      state.rows.set(p.id, placeToRow(p, city));
+      added++;
+    }
+    return added;
+  }
+
+  let progressTotal = 1, progressDone = 0;
+  function setProgress(text, inc) {
+    if (inc) progressDone += inc;
+    const pct = Math.min(100, Math.round(progressDone / progressTotal * 100));
+    $('barFill').style.width = pct + '%';
+    $('progressText').textContent = text + ` (${pct}%)`;
+  }
+
+  async function searchCity(Place, query, city, opts) {
+    const textQuery = `${query} ${city}`.trim();
+    const target = opts.max;
+    const found = new Map();
+    const collect = (places) => { for (const p of places || []) if (p && p.id && !found.has(p.id)) found.set(p.id, p); };
+
+    // 1) Первая страница
+    setProgress(`«${city}»: страница 1…`);
+    const base = { textQuery, fields: FIELDS, language: opts.language, maxResultCount: PAGE_SIZE };
+    if (opts.region) base.region = opts.region;
+    let resp = await Place.searchByText(base);
+    collect(resp.places);
+    setProgress(`«${city}»: найдено ${found.size}`, 1);
+
+    // 2) Следующие страницы через pageToken (если версия API его возвращает)
+    let page = 1;
+    while (!state.abort && found.size < target && resp && resp.nextPageToken && page < 3) {
+      page++;
+      setProgress(`«${city}»: страница ${page}…`);
+      await sleep(400);
+      resp = await Place.searchByText({ ...base, pageToken: resp.nextPageToken });
+      collect(resp.places);
+      setProgress(`«${city}»: найдено ${found.size}`, 1);
+    }
+
+    // 3) Если пагинации нет, а результатов «под завязку» — делим город на 4 части
+    //    и ищем в каждой (locationRestriction). Так набирается до ~60+ уникальных мест.
+    if (!state.abort && found.size < target && found.size >= PAGE_SIZE && page === 1) {
+      setProgress(`«${city}»: определяю границы города…`);
+      let bounds = null;
+      try {
+        const geo = await Place.searchByText({ textQuery: city, fields: ['viewport', 'location'], maxResultCount: 1, language: opts.language });
+        const vp = geo.places && geo.places[0] && geo.places[0].viewport;
+        if (vp) {
+          const ne = vp.getNorthEast(), sw = vp.getSouthWest();
+          bounds = { north: ne.lat(), east: ne.lng(), south: sw.lat(), west: sw.lng() };
+        }
+      } catch (e) { /* не критично */ }
+      if (!bounds) bounds = boundsFromPlaces([...found.values()]);
+      setProgress(`«${city}»: границы получены`, 1);
+
+      if (bounds) {
+        const cells = splitBounds(bounds, 2);
+        // ограничиваем число доп. запросов: 40 → 2 части, 60 → 4 части
+        const nCells = target <= 40 ? 2 : 4;
+        for (let i = 0; i < nCells && !state.abort && found.size < target; i++) {
+          setProgress(`«${city}»: часть города ${i + 1}/${nCells}…`);
+          await sleep(300);
+          const r = await Place.searchByText({ ...base, locationRestriction: cells[i] });
+          collect(r.places);
+          setProgress(`«${city}»: найдено ${found.size}`, 1);
+        }
+      }
+    }
+
+    const list = [...found.values()].slice(0, target);
+    return list;
+  }
+
+  function boundsFromPlaces(places) {
+    const pts = places.map((p) => p.location).filter(Boolean);
+    if (pts.length < 2) return null;
+    let n = -90, s = 90, e = -180, w = 180;
+    for (const l of pts) { const la = l.lat(), ln = l.lng(); n = Math.max(n, la); s = Math.min(s, la); e = Math.max(e, ln); w = Math.min(w, ln); }
+    const dLat = (n - s) * 0.3 || 0.05, dLng = (e - w) * 0.3 || 0.05;
+    return { north: n + dLat, south: s - dLat, east: e + dLng, west: w - dLng };
+  }
+
+  function splitBounds(b, k) {
+    const cells = [];
+    const dLat = (b.north - b.south) / k, dLng = (b.east - b.west) / k;
+    for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) {
+      cells.push({ south: b.south + i * dLat, north: b.south + (i + 1) * dLat, west: b.west + j * dLng, east: b.west + (j + 1) * dLng });
+    }
+    // порядок: по диагонали — чтобы при 2 частях охватить разные стороны города
+    return [cells[0], cells[3], cells[1], cells[2]];
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function runSearch(e) {
+    e.preventDefault();
+    if (state.running) return;
+    const msg = $('searchMsg');
+    hideMsg(msg);
+
+    const key = $('apiKey').value.trim();
+    const query = $('query').value.trim();
+    const cities = $('cities').value.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+    const uniqCities = [...new Set(cities.map((c) => c.toLowerCase()))].map((lc) => cities.find((c) => c.toLowerCase() === lc));
+    const opts = {
+      language: $('lang').value,
+      region: $('region').value,
+      max: Math.min(60, Math.max(1, parseInt($('maxResults').value, 10) || 60)),
+    };
+    const skipClosed = $('skipClosed').value === '1';
+
+    if (!key) { showMsg(msg, 'error', 'Введите API-ключ Google в блоке 1.'); $('apiKey').focus(); return; }
+    if (!query) { showMsg(msg, 'error', 'Укажите нишу или запрос.'); return; }
+    if (!uniqCities.length) { showMsg(msg, 'error', 'Укажите хотя бы один город.'); return; }
+
+    saveForm();
+    lsSet(LS_KEY, key);
+
+    // Google Maps API нельзя перезагрузить с другим ключом без обновления страницы
+    if (state.loadedKey && state.loadedKey !== key) {
+      showMsg(msg, 'warn', 'Ключ изменён — страница перезагрузится, чтобы применить новый ключ.');
+      setTimeout(() => location.reload(), 1200);
+      return;
+    }
+    if (state.authFailed) {
+      showMsg(msg, 'error', 'Ключ ранее был отклонён Google. Исправьте его и обновите страницу (F5).');
+      return;
+    }
+
+    if (!$('appendMode').checked) { state.rows.clear(); state.duplicates = 0; render(); }
+
+    state.running = true; state.abort = false;
+    $('searchBtn').disabled = true; $('stopBtn').disabled = false;
+    $('progress').classList.add('show');
+    const pagesPerCity = opts.max <= 20 ? 1 : (opts.max <= 40 ? 4 : 6);
+    progressTotal = uniqCities.length * pagesPerCity; progressDone = 0;
+    setProgress('Загрузка Google Maps API…');
+
+    let Place;
+    try {
+      await loadGoogleMaps(key, opts.language, opts.region);
+      state.loadedKey = key;
+      ({ Place } = await google.maps.importLibrary('places'));
+      if (!Place || !Place.searchByText) throw new Error('Библиотека Places (New) недоступна. Включите «Places API (New)» в Google Cloud.');
+    } catch (err) {
+      showMsg(msg, 'error', humanError(err));
+      finishSearch();
+      return;
+    }
+
+    const summary = [];
+    let fatal = null;
+    for (let ci = 0; ci < uniqCities.length; ci++) {
+      if (state.abort || state.authFailed) break;
+      const city = uniqCities[ci];
+      progressDone = ci * pagesPerCity;
+      try {
+        const places = await searchCity(Place, query, city, opts);
+        const added = addPlaces(places, city, skipClosed);
+        summary.push({ city, found: places.length, added });
+        render();
+      } catch (err) {
+        console.error(err);
+        const text = humanError(err);
+        summary.push({ city, error: text });
+        // ключ/лимит/доступ — нет смысла продолжать по другим городам
+        if (/ключ|лимит|запрещён|не включён|биллинг/i.test(text)) { fatal = text; break; }
+      }
+    }
+    progressDone = progressTotal;
+    setProgress(state.abort ? 'Остановлено' : 'Готово');
+
+    if (state.authFailed) { /* сообщение уже показано gm_authFailure */ }
+    else if (fatal) showMsg(msg, 'error', fatal);
+    else {
+      const total = summary.reduce((s, x) => s + (x.added || 0), 0);
+      const parts = summary.map((x) => x.error
+        ? `${esc(x.city)}: <span style="color:var(--danger)">ошибка</span>`
+        : `${esc(x.city)}: ${x.found}`);
+      const errs = summary.filter((x) => x.error);
+      if (total === 0 && !errs.length) {
+        showMsg(msg, 'warn', '<b>Ничего не найдено.</b> Попробуйте другую формулировку (например, «стоматология» вместо «стоматологии»), другой язык или проверьте название города.');
+      } else {
+        showMsg(msg, errs.length ? 'warn' : 'ok',
+          `${state.abort ? 'Поиск остановлен. ' : ''}Добавлено новых компаний: <b>${total}</b>. По городам — ${parts.join(', ')}.` +
+          (errs.length ? '<br>' + errs.map((x) => esc(x.city) + ': ' + x.error).join('<br>') : ''));
+      }
+    }
+    finishSearch();
+  }
+
+  function finishSearch() {
+    state.running = false;
+    $('searchBtn').disabled = false;
+    $('stopBtn').disabled = true;
+    setTimeout(() => { if (!state.running) $('progress').classList.remove('show'); }, 1500);
+  }
+
+  /* ---------- Таблица ---------- */
+  function getFiltered() {
+    const minRating = parseFloat($('minRating').value) || 0;
+    const minReviews = parseInt($('minReviews').value, 10) || 0;
+    const onlySite = $('onlySite').checked;
+    const onlyPhone = $('onlyPhone').checked;
+    const q = $('textFilter').value.trim().toLowerCase();
+
+    let list = [...state.rows.values()].filter((r) => {
+      if (minRating && (r.rating ?? 0) < minRating) return false;
+      if (minReviews && (r.reviews ?? 0) < minReviews) return false;
+      if (onlySite && !r.website) return false;
+      if (onlyPhone && !r.phone) return false;
+      if (q && !`${r.name} ${r.address} ${r.phone} ${r.website} ${r.category} ${r.city}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (state.sortKey) {
+      const col = COLUMNS.find((c) => c.key === state.sortKey);
+      const k = state.sortKey, d = state.sortDir;
+      list.sort((a, b) => {
+        let x = a[k], y = b[k];
+        const ex = x === null || x === '' || x === undefined, ey = y === null || y === '' || y === undefined;
+        if (ex && ey) return 0;
+        if (ex) return 1;  // пустые всегда в конце
+        if (ey) return -1;
+        if (col && col.numeric) return (x - y) * d;
+        return String(x).localeCompare(String(y), 'ru', { sensitivity: 'base' }) * d;
+      });
+    }
+    return list;
+  }
+
+  function renderHead() {
+    $('thead').innerHTML = COLUMNS.map((c) => {
+      const arrow = state.sortKey === c.key ? `<span class="arrow">${state.sortDir === 1 ? '▲' : '▼'}</span>` : '';
+      return `<th data-key="${c.key}" ${c.sortable === false ? 'style="cursor:default"' : ''}>${c.title}${arrow}</th>`;
+    }).join('');
+  }
+
+  function shortUrl(u) {
+    try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + (x.pathname !== '/' ? x.pathname : '')).slice(0, 40); }
+    catch (e) { return u; }
+  }
+
+  function render() {
+    renderHead();
+    const list = getFiltered();
+    const tbody = $('tbody');
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td class="empty" colspan="${COLUMNS.length}">${state.rows.size ? 'Нет компаний, подходящих под фильтры' : 'Нет данных'}</td></tr>`;
+    } else {
+      tbody.innerHTML = list.map((r, i) => `
+        <tr>
+          <td class="idx" data-label="#">${i + 1}</td>
+          <td class="name-cell" data-label="Название">${esc(r.name)}${r.status && r.status !== 'OPERATIONAL' ? ` <span class="closed">(${r.status === 'CLOSED_TEMPORARILY' ? 'временно закрыто' : 'закрыто'})</span>` : ''}</td>
+          <td data-label="Категория">${r.category ? `<span class="tag">${esc(r.category)}</span>` : '—'}</td>
+          <td data-label="Адрес">${esc(r.address) || '—'}</td>
+          <td class="num" data-label="Телефон">${r.phone ? `<a href="tel:${esc(r.phone.replace(/[^\d+]/g, ''))}">${esc(r.phone)}</a>` : '—'}</td>
+          <td data-label="Сайт">${r.website ? `<a href="${esc(r.website)}" target="_blank" rel="noopener">${esc(shortUrl(r.website))}</a>` : '—'}</td>
+          <td class="num" data-label="Рейтинг">${r.rating != null ? '★ ' + r.rating.toFixed(1) : '—'}</td>
+          <td class="num" data-label="Отзывы">${r.reviews != null ? r.reviews : '—'}</td>
+          <td data-label="Город">${esc(r.city)}</td>
+          <td data-label="Карта">${r.mapsUrl ? `<a href="${esc(r.mapsUrl)}" target="_blank" rel="noopener">Открыть ↗</a>` : '—'}</td>
+        </tr>`).join('');
+    }
+    const has = state.rows.size > 0;
+    $('exportXlsx').disabled = !list.length;
+    $('exportCsv').disabled = !list.length;
+    $('clearBtn').disabled = !has;
+    $('stats').textContent = has
+      ? `Показано: ${list.length} из ${state.rows.size} уникальных компаний` +
+        (state.duplicates ? ` · удалено дублей: ${state.duplicates}` : '') +
+        ` · с сайтом: ${[...state.rows.values()].filter((r) => r.website).length}` +
+        ` · с телефоном: ${[...state.rows.values()].filter((r) => r.phone).length}`
+      : 'Пока пусто — запустите поиск.';
+  }
+
+  function setSort(key) {
+    const col = COLUMNS.find((c) => c.key === key);
+    if (!col || col.sortable === false) return;
+    if (state.sortKey === key) state.sortDir *= -1;
+    else { state.sortKey = key; state.sortDir = col.numeric ? -1 : 1; }
+    $('sortMobileSelect').value = key;
+    $('sortMobileDir').textContent = state.sortDir === 1 ? '↑' : '↓';
+    render();
+  }
+
+  /* ---------- Экспорт ---------- */
+  const EXPORT_HEAD = ['Название', 'Категория', 'Адрес', 'Телефон', 'Сайт', 'Рейтинг', 'Отзывы', 'Город (поиск)', 'Ссылка Google Maps', 'Place ID'];
+  function exportRows() {
+    return getFiltered().map((r) => [r.name, r.category, r.address, r.phone, r.website, r.rating ?? '', r.reviews ?? '', r.city, r.mapsUrl, r.id]);
+  }
+  function fileBase() {
+    const q = ($('query').value.trim() || 'clients').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').slice(0, 40);
+    const d = new Date().toISOString().slice(0, 10);
+    return `${q}_${d}`;
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function exportCsv() {
+    // Разделитель «;» и BOM — чтобы Excel с русской/украинской локалью открыл файл корректно
+    const cell = (v) => {
+      const s = String(v ?? '');
+      return /[";\n\r,]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const lines = [EXPORT_HEAD, ...exportRows()].map((row) => row.map(cell).join(';'));
+    download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), fileBase() + '.csv');
+  }
+
+  let sheetjsPromise = null;
+  function loadSheetJS() {
+    if (window.XLSX) return Promise.resolve();
+    if (!sheetjsPromise) {
+      sheetjsPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = SHEETJS_URL;
+        s.onload = () => resolve();
+        s.onerror = () => { sheetjsPromise = null; reject(new Error('Не удалось загрузить SheetJS с CDN')); };
+        document.head.appendChild(s);
+      });
+    }
+    return sheetjsPromise;
+  }
+
+  async function exportXlsx() {
+    const btn = $('exportXlsx');
+    btn.disabled = true;
+    try {
+      await loadSheetJS();
+      const rows = exportRows();
+      const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEAD, ...rows]);
+      ws['!cols'] = [{ wch: 34 }, { wch: 18 }, { wch: 45 }, { wch: 18 }, { wch: 32 }, { wch: 8 }, { wch: 8 }, { wch: 14 }, { wch: 40 }, { wch: 30 }];
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: EXPORT_HEAD.length - 1 } }) };
+      // кликабельные ссылки
+      rows.forEach((r, i) => {
+        [[4, r[4]], [8, r[8]]].forEach(([c, url]) => {
+          if (!url) return;
+          const ref = XLSX.utils.encode_cell({ r: i + 1, c });
+          if (ws[ref]) ws[ref].l = { Target: url };
+        });
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Компании');
+      const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileBase() + '.xlsx');
+    } catch (err) {
+      showMsg($('searchMsg'), 'error', esc(err.message) + '. Можно скачать CSV — он тоже открывается в Excel.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------- Сохранение формы ---------- */
+  function saveForm() {
+    lsSet(LS_FORM, JSON.stringify({
+      query: $('query').value, cities: $('cities').value, lang: $('lang').value,
+      region: $('region').value, max: $('maxResults').value, skipClosed: $('skipClosed').value,
+    }));
+  }
+  function restoreForm() {
+    const key = lsGet(LS_KEY);
+    if (key) $('apiKey').value = key;
+    try {
+      const f = JSON.parse(lsGet(LS_FORM) || 'null');
+      if (f) {
+        if (f.query) $('query').value = f.query;
+        if (f.cities) $('cities').value = f.cities;
+        if (f.lang) $('lang').value = f.lang;
+        if (f.region !== undefined) $('region').value = f.region;
+        if (f.max) $('maxResults').value = f.max;
+        if (f.skipClosed) $('skipClosed').value = f.skipClosed;
+      } else {
+        // язык по умолчанию — по языку браузера (украинский или русский)
+        const nl = (navigator.language || '').toLowerCase();
+        $('lang').value = nl.startsWith('ru') ? 'ru' : 'uk';
+      }
+    } catch (e) { /* повреждённые данные — игнорируем */ }
+  }
+
+  /* ---------- Обработчики ---------- */
+  function init() {
+    restoreForm();
+
+    // мобильная сортировка
+    $('sortMobileSelect').innerHTML = '<option value="">Сортировка…</option>' +
+      COLUMNS.filter((c) => c.sortable !== false).map((c) => `<option value="${c.key}">${c.title}</option>`).join('');
+    $('sortMobileSelect').addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      const col = COLUMNS.find((c) => c.key === e.target.value);
+      state.sortKey = e.target.value; state.sortDir = col.numeric ? -1 : 1;
+      $('sortMobileDir').textContent = state.sortDir === 1 ? '↑' : '↓';
+      render();
+    });
+    $('sortMobileDir').addEventListener('click', () => {
+      if (!state.sortKey) return;
+      state.sortDir *= -1;
+      $('sortMobileDir').textContent = state.sortDir === 1 ? '↑' : '↓';
+      render();
+    });
+
+    $('saveKey').addEventListener('click', () => {
+      const k = $('apiKey').value.trim();
+      const m = $('keyMsg');
+      if (!k) { lsDel(LS_KEY); showMsg(m, 'warn', 'Ключ удалён из браузера.'); return; }
+      if (!/^AIza[0-9A-Za-z_\-]{30,}$/.test(k)) showMsg(m, 'warn', 'Ключ сохранён, но выглядит необычно — ключи Google обычно начинаются с «AIza» и имеют длину 39 символов.');
+      else showMsg(m, 'ok', lsSet(LS_KEY, k) ? 'Ключ сохранён в этом браузере.' : 'Не удалось сохранить (localStorage недоступен) — ключ будет работать до закрытия страницы.');
+      if (state.loadedKey && state.loadedKey !== k) {
+        showMsg(m, 'warn', 'Ключ изменён — страница перезагрузится.');
+        setTimeout(() => location.reload(), 1000);
+      }
+    });
+    $('toggleKey').addEventListener('click', () => {
+      const i = $('apiKey'); i.type = i.type === 'password' ? 'text' : 'password';
+    });
+
+    $('searchForm').addEventListener('submit', runSearch);
+    $('stopBtn').addEventListener('click', () => { state.abort = true; $('stopBtn').disabled = true; setProgress('Останавливаю…'); });
+
+    $('thead').addEventListener('click', (e) => { const th = e.target.closest('th'); if (th) setSort(th.dataset.key); });
+    ['minRating', 'onlySite', 'onlyPhone'].forEach((id) => $(id).addEventListener('change', render));
+    ['textFilter', 'minReviews'].forEach((id) => $(id).addEventListener('input', render));
+
+    $('exportCsv').addEventListener('click', exportCsv);
+    $('exportXlsx').addEventListener('click', exportXlsx);
+    $('clearBtn').addEventListener('click', () => {
+      if (!confirm('Удалить все результаты из таблицы?')) return;
+      state.rows.clear(); state.duplicates = 0; render(); hideMsg($('searchMsg'));
+    });
+
+    render();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
