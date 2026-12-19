@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #0b1f3a;
+  --snow: #f6fafd;
+}
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  background: var(--snow);
+  color: var(--ink);
+  font-family: 'Onest Variable', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+::selection { background: #bfddf2; }
+
+@layer components {
+  /* Топографічний візерунок — «горизонталі» */
+  .contours {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' viewBox='0 0 420 420' fill='none' stroke='%2393C5E6' stroke-opacity='.38' stroke-width='1'%3E%3Cpath d='M-20 120C60 60 120 150 200 110s140-90 240-30'/%3E%3Cpath d='M-20 150C60 90 120 180 200 140s140-90 240-30'/%3E%3Cpath d='M-20 180C60 120 120 210 200 170s140-90 240-30'/%3E%3Cpath d='M-20 300C70 250 130 340 210 300s130-80 230-20'/%3E%3Cpath d='M-20 330C70 280 130 370 210 330s130-80 230-20'/%3E%3C/svg%3E");
+    background-size: 420px 420px;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-[15px] font-semibold transition
+           active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-600;
+    min-height: 48px;
+  }
+  .btn-primary { @apply bg-ink text-white shadow-lift hover:bg-ink-800; }
+  .btn-ghost { @apply border border-ink/15 bg-white/70 text-ink hover:bg-white; }
+  .btn-ice { @apply bg-frost-100 text-ink hover:bg-frost-200; }
+  .btn-danger { @apply border border-signal/40 bg-white text-signal hover:bg-signal/10; }
+  .btn-sm { @apply min-h-0 rounded-xl px-3.5 py-2 text-sm; min-height: 38px; }
+
+  .label { @apply mb-1.5 block text-[13px] font-semibold tracking-wide text-ink-600; }
+  .input {
+    @apply w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-[16px] text-ink placeholder:text-ink-300
+           transition focus:border-ink-600 focus:outline-none focus:ring-4 focus:ring-frost-200;
+    min-height: 50px;
+  }
+  .input-err { @apply border-signal focus:border-signal focus:ring-signal/20; }
+  .err { @apply mt-1.5 text-[13px] font-medium text-signal; }
+  .card { @apply rounded-3xl border border-ink/[.07] bg-white shadow-card; }
+  .eyebrow { @apply text-[12px] font-bold uppercase tracking-[.16em] text-ink-500; }
+  .h-display { @apply font-display font-semibold tracking-tight; }
+}
+
+@layer utilities {
+  .pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+}
+
+/* Сніг у герої */
+.snowflake {
+  position: absolute; top: -10vh; border-radius: 50%; background: #fff; opacity: .85;
+  animation: fall linear infinite; filter: blur(.4px);
+}
+@keyframes fall { to { transform: translate3d(var(--dx, 20px), 115vh, 0); } }
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes dash { to { stroke-dashoffset: 0; } }
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #eaf3fa 25%, #f6fafd 50%, #eaf3fa 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s infinite;
+}
+.reveal { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+  .snowflake { display: none; }
+}
