@@ -99,3 +99,13 @@ form.addEventListener("submit", e => {
   intro.addEventListener("click", finish);          // можна пропустити кліком
   setTimeout(finish, 2900);
 })();
+
+
+// Нижня кнопка зникає, коли видно саму форму замовлення
+(function () {
+  const cta = document.getElementById("stickyCta");
+  const order = document.getElementById("order");
+  if (!cta || !order || !("IntersectionObserver" in window)) return;
+  new IntersectionObserver(es => es.forEach(e => cta.classList.toggle("is-hidden", e.isIntersecting)),
+    { threshold: 0.25 }).observe(order);
+})();
