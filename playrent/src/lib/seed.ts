@@ -129,6 +129,8 @@ interface DemoClient {
   first: string; last: string; phone: string; h: number; w: number; foot: number; level: Level;
   kit: 'ski' | 'snowboard'; extra?: Category[]; day: number; days: number; time: string;
   status: 'pending' | 'confirmed' | 'ready' | 'issued' | 'returned' | 'cancelled';
+  /** Додаткові учасники групи (родина, друзі). */
+  with?: { first: string; last?: string; role: string; h: number; w: number; foot: number; level: Level; kit: 'ski' | 'snowboard' }[];
 }
 
 // Телефони у діапазоні +38 050 000 00xx — вигадані.
@@ -144,6 +146,19 @@ const CLIENTS: DemoClient[] = [
   { first: 'Дарина', last: 'Лисенко', phone: '+380500000019', h: 165, w: 58, foot: 39, level: 2, kit: 'ski', day: 2, days: 3, time: '12:00', status: 'pending' },
   { first: 'Юрій', last: 'Романюк', phone: '+380500000020', h: 174, w: 74, foot: 42, level: 2, kit: 'ski', day: -1, days: 1, time: '09:30', status: 'returned' },
   { first: 'Наталія', last: 'Савчук', phone: '+380500000021', h: 163, w: 57, foot: 38, level: 1, kit: 'snowboard', day: -1, days: 1, time: '10:30', status: 'returned' },
+  { first: 'Василь', last: 'Гаврилюк', phone: '+380500000023', h: 182, w: 86, foot: 44, level: 2, kit: 'ski', day: 1, days: 2, time: '10:30', status: 'confirmed',
+    with: [
+      { first: 'Оксана', role: 'Мама', h: 168, w: 62, foot: 39, level: 1, kit: 'ski' },
+      { first: 'Назар', role: 'Син', h: 150, w: 42, foot: 36, level: 1, kit: 'ski' },
+      { first: 'Соня', role: 'Донька', h: 134, w: 31, foot: 33, level: 1, kit: 'ski' },
+    ] },
+  { first: 'Роман', last: 'Піскун', phone: '+380500000024', h: 180, w: 78, foot: 43, level: 2, kit: 'snowboard', day: 0, days: 1, time: '12:00', status: 'pending',
+    with: [
+      { first: 'Влад', last: 'Ярема', role: 'Друг', h: 176, w: 72, foot: 42, level: 2, kit: 'snowboard' },
+      { first: 'Катерина', last: 'Мороз', role: 'Подруга', h: 165, w: 55, foot: 38, level: 1, kit: 'snowboard' },
+      { first: 'Денис', last: 'Лужецький', role: 'Друг', h: 185, w: 88, foot: 45, level: 3, kit: 'snowboard' },
+      { first: 'Марта', last: 'Вовк', role: 'Подруга', h: 170, w: 60, foot: 40, level: 2, kit: 'snowboard' },
+    ] },
   { first: 'Олег', last: 'Данилюк', phone: '+380500000022', h: 180, w: 88, foot: 44, level: 2, kit: 'ski', day: 1, days: 1, time: '13:00', status: 'cancelled' },
 ];
 
@@ -182,23 +197,26 @@ export function seedDemo(db: DB) {
     const start = addDays(today, c.day);
     const end = addDays(start, c.days - 1);
     const avail = getAvailability(db, start, end);
-    const user = { heightCm: c.h, weightKg: c.w, footEu: c.foot, level: c.level };
-    const cats = [...KIT[c.kit], ...(c.extra ?? [])];
-    const itemIds: number[] = [];
-    for (const cat of cats) {
-      const best = all
-        .filter((i) => i.category === cat && (avail.get(i.id)?.free ?? 0) > 0)
-        .map((i) => ({ i, f: fitItem(user, i) }))
-        .sort((a, b) => b.f.score - a.f.score)[0];
-      if (best) itemIds.push(best.i.id);
-    }
+    const members = [
+      { first: c.first, last: c.last, role: c.with ? 'Я' : '', h: c.h, w: c.w, foot: c.foot, level: c.level, kit: c.kit, extra: c.extra },
+      ...(c.with ?? []).map((m) => ({ ...m, last: m.last ?? c.last, extra: undefined as Category[] | undefined })),
+    ];
+    const used = new Map<number, number>();
+    const people = members.map((m) => {
+      const user = { heightCm: m.h, weightKg: m.w, footEu: m.foot, level: m.level };
+      const itemIds: number[] = [];
+      for (const cat of [...KIT[m.kit], ...(m.extra ?? [])]) {
+        const best = all
+          .filter((i) => i.category === cat && (avail.get(i.id)?.free ?? 0) - (used.get(i.id) ?? 0) > 0)
+          .map((i) => ({ i, f: fitItem(user, i) }))
+          .sort((a, b) => b.f.score - a.f.score)[0];
+        if (best) { itemIds.push(best.i.id); used.set(best.i.id, (used.get(best.i.id) ?? 0) + 1); }
+      }
+      return { firstName: m.first, lastName: m.last, role: m.role, heightCm: m.h, weightKg: m.w, footEu: m.foot, level: m.level, itemIds };
+    });
     createBooking(
       db,
-      {
-        customer: { firstName: c.first, lastName: c.last, phone: c.phone, heightCm: c.h, weightKg: c.w, footEu: c.foot, level: c.level },
-        rental: { startDate: start, days: c.days, pickupTime: c.time },
-        itemIds,
-      },
+      { phone: c.phone, people, rental: { startDate: start, days: c.days, pickupTime: c.time } },
       { seed: { status: c.status, demo: true } },
     );
   }

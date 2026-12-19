@@ -2,9 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/onest';
 import '@fontsource-variable/unbounded';
 import './globals.css';
+import { Intro } from '@/components/Intro';
 
 export const metadata: Metadata = {
-  title: { default: 'PLAY RENT — бронювання прокату на курорті «Плай»', template: '%s · PLAY RENT' },
+  title: { default: 'PLAY — бронювання прокату на курорті «Плай»', template: '%s · PLAY' },
   description:
     'Забронюйте лижі, сноуборд і екіпірування заздалегідь — без черг у прокаті. Підбір за зростом, вагою та рівнем катання.',
 };
@@ -19,7 +20,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="uk">
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        <Intro />
+        {children}
+      </body>
     </html>
   );
 }

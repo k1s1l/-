@@ -65,9 +65,25 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE INDEX IF NOT EXISTS idx_bookings_dates ON bookings(start_date, end_date);
 CREATE INDEX IF NOT EXISTS idx_bookings_phone ON bookings(phone);
 
+-- Учасники бронювання (група: родина, друзі…). Контакт/перша людина дублюється в bookings.*
+CREATE TABLE IF NOT EXISTS booking_people (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  role TEXT NOT NULL DEFAULT '',
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL,
+  height_cm INTEGER NOT NULL,
+  weight_kg INTEGER NOT NULL,
+  foot_eu REAL NOT NULL,
+  level INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_people_booking ON booking_people(booking_id);
+
 CREATE TABLE IF NOT EXISTS booking_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+  person_id INTEGER REFERENCES booking_people(id) ON DELETE CASCADE,
   item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
   unit_id INTEGER REFERENCES units(id) ON DELETE SET NULL,
   category TEXT NOT NULL,
@@ -96,10 +112,27 @@ export function getDb(): DB {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new sqlite.DatabaseSync(file);
   db.exec(SCHEMA);
+  migrate(db);
   g.__playrentDb = db;
   const n = db.prepare('SELECT COUNT(*) AS n FROM items').get() as { n: number };
   if (n.n === 0) seedDemo(db);
   return db;
+}
+
+/** Міграція зі старої схеми (до груп): додає person_id і створює по одній людині для кожної броні. */
+function migrate(db: DB) {
+  const cols = db.prepare('PRAGMA table_info(booking_items)').all() as unknown as { name: string }[];
+  if (!cols.some((c) => c.name === 'person_id')) db.exec('ALTER TABLE booking_items ADD COLUMN person_id INTEGER');
+  const orphans = db.prepare('SELECT id FROM bookings WHERE id NOT IN (SELECT booking_id FROM booking_people)').all() as unknown as { id: number }[];
+  for (const o of orphans) {
+    const r = db
+      .prepare(
+        `INSERT INTO booking_people (booking_id, position, first_name, last_name, height_cm, weight_kg, foot_eu, level)
+         SELECT id, 0, first_name, last_name, height_cm, weight_kg, foot_eu, level FROM bookings WHERE id = ?`,
+      )
+      .run(o.id);
+    db.prepare('UPDATE booking_items SET person_id = ? WHERE booking_id = ?').run(Number(r.lastInsertRowid), o.id);
+  }
 }
 
 /** Виконує fn у транзакції BEGIN IMMEDIATE (блокує паралельних письменників). */

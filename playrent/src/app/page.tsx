@@ -33,7 +33,7 @@ export default function Home() {
               <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Плай · Львівська область
             </p>
             <h1 className="reveal h-display text-[44px] leading-[1.02] sm:text-6xl md:text-7xl" style={{ animationDelay: '.08s' }}>
-              PLAY RENT
+              PLAY
             </h1>
             <p className="reveal mt-5 max-w-xl text-[17px] leading-relaxed text-white/85 md:text-lg" style={{ animationDelay: '.16s' }}>
               Забронюйте лижі, сноуборд та екіпірування до приїзду на курорт. Вкажіть параметри, отримайте
@@ -133,10 +133,10 @@ export default function Home() {
                 <h3 className="font-bold">Як це працює на місці</h3>
                 <dl className="mt-4 space-y-3.5 text-[15px]">
                   {[
-                    ['Видача', 'у вибраний слот, 08:00–16:00 (демо-графік)'],
+                    ['Видача', 'у вибраний слот, 08:00–16:00'],
                     ['Повернення', 'до закриття прокату в останній день оренди'],
                     ['Підбір', 'співробітник перевіряє комплект, налаштовує кріплення та підтверджує розмір'],
-                    ['Оплата', 'у прокаті під час видачі (у цій демо-версії оплата не підключена)'],
+                    ['Оплата', 'у прокаті під час видачі'],
                   ].map(([k, v]) => (
                     <div key={k} className="grid grid-cols-[110px_1fr] gap-3 border-b border-ink/[.06] pb-3.5 last:border-0 last:pb-0">
                       <dt className="font-semibold text-ink-500">{k}</dt>

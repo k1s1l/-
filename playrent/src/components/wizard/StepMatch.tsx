@@ -4,7 +4,8 @@ import { LevelMark } from '@/components/art/Level';
 import { GRADE_LABEL, type Grade } from '@/lib/matching';
 import { CATEGORY_LABEL, SIZE_UNIT, formatUAH, type Category, type Level } from '@/lib/types';
 import type { Candidate } from '@/lib/recommend';
-import type { Recs } from './state';
+import { personLabel, type Person, type Recs } from './state';
+import { PersonAccordion } from './PersonAccordion';
 import { PeriodPicker } from './PeriodPicker';
 
 export const GRADE_STYLE: Record<Grade, string> = {
@@ -43,35 +44,15 @@ export function bestAlternative(cands: Candidate[], excludeId: number): Candidat
   return cands.find((c) => c.item.id !== excludeId && c.free > 0 && c.fit.grade !== 'poor');
 }
 
-export function StepMatch({
-  recs, loading, error, picks, onPick, start, days, onPeriod, disclaimer, onRemove, canRemove,
+function PersonRecs({
+  recs, picks, onPick, onRemove, canRemove,
 }: {
-  recs: Recs | null; loading: boolean; error: string; picks: Partial<Record<Category, number>>;
-  onPick: (c: Category, id: number) => void; start: string; days: number;
-  onPeriod: (p: { start?: string; days?: number }) => void; disclaimer: string;
+  recs: Recs; picks: Partial<Record<Category, number>>; onPick: (c: Category, id: number) => void;
   onRemove: (c: Category) => void; canRemove: boolean;
 }) {
   return (
-    <div className="space-y-6">
-      <header>
-        <h2 className="h-display text-2xl md:text-3xl">Підбір спорядження</h2>
-        <p className="mt-2 text-ink-500">Ми зважили ваш зріст, вагу, розмір ноги та рівень катання й перевірили склад на ваші дати.</p>
-      </header>
-      <PeriodPicker start={start} days={days} onChange={onPeriod} />
-
-      <div className="flex gap-3 rounded-2xl bg-frost-100 p-4 text-[13.5px] leading-relaxed text-ink-700">
-        <svg className="mt-0.5 h-5 w-5 shrink-0 text-ink-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M11 12h1v5h1" /></svg>
-        <p>{disclaimer || 'Підбір — попередня рекомендація. Остаточний підбір підтверджує співробітник прокату.'}</p>
-      </div>
-
-      {error && <div role="alert" className="rounded-2xl bg-signal/10 p-4 text-sm font-medium text-signal">{error}</div>}
-
-      {loading && !recs && (
-        <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-28 rounded-3xl" />)}</div>
-      )}
-
-      <div className={`space-y-9 transition-opacity ${loading && recs ? 'opacity-50' : ''}`}>
-        {recs?.map((r) => (
+    <div className="space-y-9">
+      {recs.map((r) => (
           <section key={r.category} aria-labelledby={`cat-${r.category}`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
@@ -145,6 +126,49 @@ export function StepMatch({
             </div>
           </section>
         ))}
+    </div>
+  );
+}
+
+export function StepMatch({
+  people, recsByPerson, loading, error, onPick, start, days, onPeriod, disclaimer, onRemove, active, setActive,
+}: {
+  people: Person[]; recsByPerson: (Recs | null)[]; loading: boolean; error: string;
+  onPick: (personIdx: number, c: Category, id: number) => void; start: string; days: number;
+  onPeriod: (p: { start?: string; days?: number }) => void; disclaimer: string;
+  onRemove: (personIdx: number, c: Category) => void; active: number; setActive: (i: number) => void;
+}) {
+  const single = people.length === 1;
+  const ready = recsByPerson.length === people.length && recsByPerson.every(Boolean);
+  return (
+    <div className="space-y-6">
+      <header>
+        <h2 className="h-display text-2xl md:text-3xl">Підбір спорядження</h2>
+        <p className="mt-2 text-ink-500">
+          Ми зважили зріст, вагу, розмір ноги та рівень {single ? 'катання' : 'кожного учасника'} й перевірили склад на ваші дати.
+        </p>
+      </header>
+      <PeriodPicker start={start} days={days} onChange={onPeriod} />
+
+      <div className="flex gap-3 rounded-2xl bg-frost-100 p-4 text-[13.5px] leading-relaxed text-ink-700">
+        <svg className="mt-0.5 h-5 w-5 shrink-0 text-ink-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 8h.01M11 12h1v5h1" /></svg>
+        <p>{disclaimer || 'Підбір — попередня рекомендація. Остаточний підбір підтверджує співробітник прокату.'}</p>
+      </div>
+
+      {error && <div role="alert" className="rounded-2xl bg-signal/10 p-4 text-sm font-medium text-signal">{error}</div>}
+      {loading && !ready && <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-28 rounded-3xl" />)}</div>}
+
+      <div className={`space-y-3 transition-opacity ${loading && ready ? 'opacity-50' : ''}`}>
+        {ready && people.map((p, pi) => {
+          const recs = recsByPerson[pi]!;
+          const ok = recs.every((r) => r.candidates.some((c) => c.item.id === p.picks[r.category] && c.free > 0));
+          return (
+            <PersonAccordion key={p.id} index={pi} single={single} open={single || active === pi} onToggle={() => setActive(active === pi ? -1 : pi)}
+              title={personLabel(p, pi)} subtitle={`${p.heightCm} см · ${p.weightKg} кг · ${p.footEu} EU`} status={ok ? 'ok' : 'warn'}>
+              <PersonRecs recs={recs} picks={p.picks} onPick={(c, id) => onPick(pi, c, id)} onRemove={(c) => onRemove(pi, c)} canRemove={p.mode === 'custom' && recs.length > 1} />
+            </PersonAccordion>
+          );
+        })}
       </div>
     </div>
   );

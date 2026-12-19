@@ -3,32 +3,45 @@ import { EquipIcon } from '@/components/art/EquipIcon';
 import { Availability, SizeTile, bestAlternative } from './StepMatch';
 import { CATEGORY_LABEL, SIZE_UNIT, formatUAH, type Category } from '@/lib/types';
 import { formatDateRange, addDays } from '@/lib/dates';
-import type { Recs } from './state';
+import { personLabel, type Person, type Recs } from './state';
+import { PersonAccordion } from './PersonAccordion';
 
 export function StepAvailability({
-  recs, loading, picks, start, days, onPick, onBack,
+  people, recsByPerson, loading, start, days, onPick, onBack, active, setActive,
 }: {
-  recs: Recs | null; loading: boolean; picks: Partial<Record<Category, number>>; start: string; days: number;
-  onPick: (c: Category, id: number) => void; onBack: () => void;
+  people: Person[]; recsByPerson: (Recs | null)[]; loading: boolean; start: string; days: number;
+  onPick: (personIdx: number, c: Category, id: number) => void; onBack: () => void; active: number; setActive: (i: number) => void;
 }) {
-  const rows = (recs ?? []).map((r) => {
-    const c = r.candidates.find((x) => x.item.id === picks[r.category]);
-    return { r, c };
-  });
-  const problems = rows.filter((x) => !x.c || x.c.free <= 0).length;
+  const single = people.length === 1;
+  const ready = recsByPerson.length === people.length && recsByPerson.every(Boolean);
+  const bad = people.map((p, pi) =>
+    (recsByPerson[pi] ?? []).filter((r) => {
+      const c = r.candidates.find((x) => x.item.id === p.picks[r.category]);
+      return !c || c.free <= 0;
+    }).length,
+  );
+  const problems = bad.reduce((a, b) => a + b, 0);
   return (
     <div className="space-y-6">
       <header>
         <h2 className="h-display text-2xl md:text-3xl">Перевірка наявності</h2>
         <p className="mt-2 text-ink-500">
-          Актуальні залишки на <strong className="text-ink">{formatDateRange(start, addDays(start, days - 1))}</strong>. Одиниця резервується за вами в момент підтвердження броні.
+          Актуальні залишки на <strong className="text-ink">{formatDateRange(start, addDays(start, days - 1))}</strong>.
+          {single ? '' : ' Враховано, що кілька учасників можуть претендувати на одні й ті самі позиції.'} Одиниці резервуються за вами в момент підтвердження броні.
         </p>
       </header>
 
-      {loading && !recs && <div className="skeleton h-40 rounded-3xl" />}
+      {loading && !ready && <div className="skeleton h-40 rounded-3xl" />}
 
       <div className={`space-y-3 transition-opacity ${loading ? 'opacity-60' : ''}`}>
-        {rows.map(({ r, c }) => {
+        {ready && people.map((p, pi) => {
+          const recs = recsByPerson[pi]!;
+          const rows = recs.map((r) => ({ r, c: r.candidates.find((x) => x.item.id === p.picks[r.category]) }));
+          return (
+            <PersonAccordion key={p.id} index={pi} single={single} open={single || active === pi || bad[pi] > 0 && active === -1} onToggle={() => setActive(active === pi ? -1 : pi)}
+              title={personLabel(p, pi)} subtitle={bad[pi] ? `Потрібна увага: ${bad[pi]}` : 'Усе є в наявності'} status={bad[pi] ? 'warn' : 'ok'}>
+              <div className="space-y-3">
+                {rows.map(({ r, c }) => {
           if (!c)
             return (
               <div key={r.category} className="card flex items-center justify-between gap-3 p-4">
@@ -62,7 +75,7 @@ export function StepAvailability({
                   {alt ? (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-ink-700">Альтернатива: <strong>{alt.item.brand} {alt.item.name}</strong> — {alt.free} доступно</span>
-                      <button className="btn btn-primary btn-sm" onClick={() => onPick(r.category, alt.item.id)}>Замінити</button>
+                      <button className="btn btn-primary btn-sm" onClick={() => onPick(pi, r.category, alt.item.id)}>Замінити</button>
                     </div>
                   ) : <p className="mt-1 text-ink-600">Альтернатив немає. Змініть дати або позицію.</p>}
                 </div>
@@ -70,11 +83,15 @@ export function StepAvailability({
             </div>
           );
         })}
+              </div>
+            </PersonAccordion>
+          );
+        })}
       </div>
 
       {problems > 0 && !loading && (
         <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
-          Щоб продовжити, потрібно вирішити позиції без наявності. <button onClick={onBack} className="font-bold underline">Повернутись до підбору</button>
+          Щоб продовжити, потрібно вирішити позиції без наявності ({problems}). <button onClick={onBack} className="font-bold underline">Повернутись до підбору</button>
         </p>
       )}
     </div>

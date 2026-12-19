@@ -6,14 +6,14 @@ import { addDays, formatDateRange, daysWord } from '@/lib/dates';
 import { calcPrice } from '@/lib/pricing';
 import { CATEGORY_LABEL, LEVEL_LABEL, formatUAH, sizeText, type Category } from '@/lib/types';
 import { formatPhone, normalizePhone } from '@/lib/validation';
-import type { Recs, WizardState } from './state';
+import { personLabel, type Recs, type WizardState } from './state';
 import { Spinner } from '@/components/ui/Field';
 
 interface Slot { time: string; taken: number; full: boolean }
 
 export function StepBooking({
-  s, recs, onChange, error, slotRefresh,
-}: { s: WizardState; recs: Recs | null; onChange: (p: Partial<WizardState>) => void; error: string; slotRefresh: number }) {
+  s, recsByPerson, onChange, error, slotRefresh,
+}: { s: WizardState; recsByPerson: (Recs | null)[]; onChange: (p: Partial<WizardState>) => void; error: string; slotRefresh: number }) {
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [slotErr, setSlotErr] = useState('');
 
@@ -33,13 +33,14 @@ export function StepBooking({
     if (slots && s.pickupTime && slots.find((x) => x.time === s.pickupTime)?.full) onChange({ pickupTime: '' });
   }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const chosen = (recs ?? []).flatMap((r) => {
-    const c = r.candidates.find((x) => x.item.id === s.picks[r.category]);
-    return c ? [{ cat: r.category as Category, c }] : [];
-  });
-  const price = calcPrice(chosen.map((x) => x.c.item.pricePerDay), s.days);
-  const cu = s.customer;
-  const phone = normalizePhone(cu.phone);
+  const perPerson = s.people.map((p, pi) =>
+    (recsByPerson[pi] ?? []).flatMap((r) => {
+      const c = r.candidates.find((x) => x.item.id === p.picks[r.category]);
+      return c ? [{ cat: r.category as Category, c }] : [];
+    }),
+  );
+  const price = calcPrice(perPerson.flat().map((x) => x.c.item.pricePerDay), s.days);
+  const phone = normalizePhone(s.phone);
 
   return (
     <div className="space-y-6">
@@ -76,31 +77,35 @@ export function StepBooking({
 
       <section className="card divide-y divide-ink/[.07] overflow-hidden">
         <div className="p-4 md:p-5">
-          <h3 className="eyebrow">Відвідувач</h3>
-          <p className="mt-1.5 font-bold">{cu.firstName} {cu.lastName}</p>
-          <p className="text-sm text-ink-500">{phone ? formatPhone(phone) : cu.phone} · {cu.heightCm} см · {cu.weightKg} кг · нога {cu.footEu} EU · {cu.level ? LEVEL_LABEL[cu.level] : ''}</p>
+          <h3 className="eyebrow">Контакт</h3>
+          <p className="mt-1.5 font-bold">{phone ? formatPhone(phone) : s.phone}</p>
+          <p className="text-sm text-ink-500">{s.people.length > 1 ? `Група: ${s.people.length} осіб` : 'Одна особа'}</p>
         </div>
-        <div className="p-4 md:p-5">
-          <h3 className="eyebrow">Спорядження</h3>
-          <ul className="mt-2 space-y-2">
-            {chosen.map(({ cat, c }) => (
-              <li key={cat} className="flex items-baseline justify-between gap-3 text-[14.5px]">
-                <span><span className="text-ink-500">{CATEGORY_LABEL[cat]}:</span> <strong>{c.item.brand} {c.item.name}</strong> <span className="text-ink-500">({sizeText(cat, c.item.sizeValue, c.item.sizeLabel)})</span></span>
-                <span className="shrink-0 font-semibold">{formatUAH(c.item.pricePerDay)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {s.people.map((p, pi) => (
+          <div key={p.id} className="p-4 md:p-5">
+            <h3 className="eyebrow">{s.people.length > 1 ? `Учасник ${pi + 1}${p.role ? ` · ${p.role}` : ''}` : 'Відвідувач і спорядження'}</h3>
+            <p className="mt-1.5 font-bold">{personLabel(p, pi)}</p>
+            <p className="text-[13px] text-ink-500">{p.heightCm} см · {p.weightKg} кг · нога {p.footEu} EU · {p.level ? LEVEL_LABEL[p.level] : ''}</p>
+            <ul className="mt-2.5 space-y-2">
+              {perPerson[pi].map(({ cat, c }) => (
+                <li key={cat} className="flex items-baseline justify-between gap-3 text-[14.5px]">
+                  <span><span className="text-ink-500">{CATEGORY_LABEL[cat]}:</span> <strong>{c.item.brand} {c.item.name}</strong> <span className="text-ink-500">({sizeText(cat, c.item.sizeValue, c.item.sizeLabel)})</span></span>
+                  <span className="shrink-0 font-semibold">{formatUAH(c.item.pricePerDay)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <div className="space-y-1.5 bg-frost-50 p-4 text-[14.5px] md:p-5">
           <Row k="Період" v={`${formatDateRange(s.start, addDays(s.start, s.days - 1))} · ${daysWord(s.days)}`} />
           <Row k="Отримання" v={s.pickupTime ? `${s.pickupTime}` : '— оберіть час'} />
-          <Row k={`Комплект за день`} v={formatUAH(price.perDayTotal)} />
+          <Row k={s.people.length > 1 ? `Усі комплекти за день` : `Комплект за день`} v={formatUAH(price.perDayTotal)} />
           {price.discountPct > 0 && <Row k={`Знижка −${price.discountPct}%`} v={`−${formatUAH(price.discount)}`} accent />}
           <div className="flex items-baseline justify-between border-t border-ink/10 pt-3">
             <span className="font-bold">До сплати у прокаті</span>
             <span className="h-display text-2xl">{formatUAH(price.total)}</span>
           </div>
-          <p className="text-[12px] text-ink-400">Демо-ціни. Онлайн-оплати немає — розрахунок під час видачі.</p>
+          <p className="text-[12px] text-ink-400">Онлайн-оплати немає — розрахунок під час видачі.</p>
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES } from './types.ts';
-import { MAX_DAYS, PICKUP_SLOTS, isISODate } from './dates.ts';
+import { MAX_DAYS, MAX_PEOPLE, PICKUP_SLOTS, isISODate } from './dates.ts';
 
 /** Нормалізує український номер до формату +380XXXXXXXXX або повертає null. */
 export function normalizePhone(raw: string): string | null {
@@ -57,10 +57,23 @@ export const rentalSchema = z.object({
   pickupTime: z.string().refine((v) => PICKUP_SLOTS.includes(v), 'Оберіть час із доступних'),
 });
 
+/** Параметри людини (без телефону — телефон один на групу). */
+export const personSchema = customerSchema.omit({ phone: true });
+const phoneSchema = customerSchema.shape.phone;
+
 export const bookingInputSchema = z.object({
-  customer: customerSchema,
+  phone: phoneSchema,
+  groupType: z.string().max(20).optional(),
+  people: z
+    .array(
+      personSchema.extend({
+        role: z.string().max(30).optional(),
+        itemIds: z.array(z.coerce.number().int().positive()).min(1, 'Оберіть спорядження для кожного учасника').max(CATEGORIES.length),
+      }),
+    )
+    .min(1, 'Додайте хоча б одного учасника')
+    .max(MAX_PEOPLE, `Не більше ${MAX_PEOPLE} учасників`),
   rental: rentalSchema,
-  itemIds: z.array(z.coerce.number().int().positive()).min(1, 'Оберіть хоча б одну позицію').max(CATEGORIES.length),
 });
 export type BookingInput = z.infer<typeof bookingInputSchema>;
 
@@ -70,8 +83,15 @@ export const periodSchema = z.object({
 });
 
 export const recommendSchema = z.object({
-  customer: customerSchema.pick({ heightCm: true, weightKg: true, footEu: true, level: true }),
-  categories: z.array(z.enum(CATEGORIES as [string, ...string[]])).min(1),
+  people: z
+    .array(
+      z.object({
+        customer: customerSchema.pick({ heightCm: true, weightKg: true, footEu: true, level: true }),
+        categories: z.array(z.enum(CATEGORIES as [string, ...string[]])).min(1),
+      }),
+    )
+    .min(1)
+    .max(MAX_PEOPLE),
   start: z.string().refine(isISODate),
   days: z.coerce.number().int().min(1).max(MAX_DAYS),
 });

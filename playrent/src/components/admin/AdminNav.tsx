@@ -15,7 +15,6 @@ export function AdminNav({ email }: { email: string }) {
   const router = useRouter();
   return (
     <header className="sticky top-0 z-30 border-b border-ink/[.07] bg-white/90 backdrop-blur-xl">
-      <div className="bg-signal/90 px-4 py-1 text-center text-[11px] font-semibold text-white">ДЕМО · тестові дані, не реальний склад курорту «Плай»</div>
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:px-6">
         <Link href="/admin" className="flex items-center gap-2"><Wordmark /><span className="hidden rounded-md bg-frost-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-600 sm:inline">staff</span></Link>
         <nav className="flex items-center gap-1 text-sm font-semibold">

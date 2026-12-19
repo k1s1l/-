@@ -2,19 +2,14 @@ import Link from 'next/link';
 import { Wordmark } from './art/Logo';
 
 export function DemoStrip() {
-  return (
-    <div className="bg-ink px-4 py-1.5 text-center text-[11.5px] font-medium tracking-wide text-frost-200">
-      <span className="mr-1.5 rounded bg-signal px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">Демо</span>
-      Демонстраційна версія: склад, ціни та бронювання — умовні й не належать курорту «Плай»
-    </div>
-  );
+  return null; // банер «Демо» прибрано за запитом
 }
 
 export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   return (
     <header className={overlay ? 'absolute inset-x-0 top-0 z-30' : 'sticky top-0 z-30 border-b border-ink/[.06] bg-snow/85 backdrop-blur-xl'}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <Link href="/" aria-label="PLAY RENT — на головну">
+        <Link href="/" aria-label="PLAY — на головну">
           <Wordmark light={overlay} />
         </Link>
         <nav className="flex items-center gap-1.5 text-sm font-semibold">
@@ -37,8 +32,7 @@ export function SiteFooter() {
         <div>
           <Wordmark />
           <p className="mt-3 max-w-md leading-relaxed">
-            Сервіс попереднього бронювання прокату спорядження. Це демонстраційний MVP: усі дані про склад, ціни та
-            бронювання — вигадані й не відображають реальний прокат курорту «Плай».
+            Сервіс попереднього бронювання прокату спорядження. 
           </p>
         </div>
         <div className="space-y-1.5 md:text-right">

@@ -2,25 +2,55 @@
 import Image from 'next/image';
 import { EquipIcon } from '@/components/art/EquipIcon';
 import { CATEGORIES, CATEGORY_LABEL, FULL_KIT, KIT_LABEL, type Category, type KitType } from '@/lib/types';
-import type { WizardState } from './state';
+import { personLabel, type Person, type WizardState } from './state';
+import { PersonAccordion } from './PersonAccordion';
 
 const KIT_PHOTO: Record<KitType, string> = { ski: '/images/skier.jpg', snowboard: '/images/snowboard.jpg' };
 const KIT_ADDONS: Record<KitType, Category[]> = { ski: ['goggles', 'protection'], snowboard: ['goggles', 'protection'] };
 
-export function selectedCategories(s: Pick<WizardState, 'mode' | 'kitType' | 'addons' | 'customCats'>): Category[] {
+export function selectedCategories(s: Pick<Person, 'mode' | 'kitType' | 'addons' | 'customCats'>): Category[] {
   const raw = s.mode === 'kit' ? [...FULL_KIT[s.kitType], ...s.addons] : s.customCats;
   return CATEGORIES.filter((c) => raw.includes(c));
 }
 
 const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
-export function StepGear({ s, onChange }: { s: WizardState; onChange: (p: Partial<WizardState>) => void }) {
+export function StepGearGroup({
+  s, active, setActive, onPerson, onApplyAll,
+}: {
+  s: WizardState; active: number; setActive: (i: number) => void;
+  onPerson: (i: number, p: Partial<Person>) => void; onApplyAll: (i: number) => void;
+}) {
+  const single = s.people.length === 1;
   return (
     <div className="space-y-6">
       <header>
         <h2 className="h-display text-2xl md:text-3xl">Що будете брати?</h2>
-        <p className="mt-2 text-ink-500">Оберіть повний комплект або зберіть власний набір із окремих елементів.</p>
+        <p className="mt-2 text-ink-500">
+          {single ? 'Оберіть повний комплект або зберіть власний набір із окремих елементів.' : 'Для кожного учасника оберіть повний комплект або окремі елементи.'}
+        </p>
       </header>
+      <div className="space-y-3">
+        {s.people.map((p, i) => {
+          const n = selectedCategories(p).length;
+          return (
+            <PersonAccordion key={p.id} index={i} single={single} open={single || active === i} onToggle={() => setActive(active === i ? -1 : i)}
+              title={personLabel(p, i)} subtitle={n ? `${p.mode === 'kit' ? 'Повний комплект' : 'Окремі елементи'} · ${n} поз.` : 'Нічого не обрано'} status={n ? 'ok' : 'warn'}>
+              <StepGear s={p} onChange={(patch) => onPerson(i, patch)} />
+              {!single && (
+                <button type="button" onClick={() => onApplyAll(i)} className="btn btn-ice btn-sm mt-5 w-full">Застосувати цей набір до всіх учасників</button>
+              )}
+            </PersonAccordion>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function StepGear({ s, onChange }: { s: Person; onChange: (p: Partial<Person>) => void }) {
+  return (
+    <div className="space-y-6">
 
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-frost-100 p-1.5" role="tablist">
         {([['kit', 'Повний комплект'], ['custom', 'Окремі елементи']] as const).map(([m, label]) => (

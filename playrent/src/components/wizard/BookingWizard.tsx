@@ -3,31 +3,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api-client';
 import { calcPrice } from '@/lib/pricing';
 import { addDays, todayISO } from '@/lib/dates';
-import { customerSchema, zodMessage } from '@/lib/validation';
+import { normalizePhone, personSchema, zodMessage } from '@/lib/validation';
 import { formatUAH, type Category } from '@/lib/types';
+import type { Candidate } from '@/lib/recommend';
 import { Spinner } from '@/components/ui/Field';
 import { Stepper } from './Stepper';
-import { StepCustomer } from './StepCustomer';
-import { StepGear, selectedCategories } from './StepGear';
+import { StepGroup } from './StepGroup';
+import { StepGearGroup, selectedCategories } from './StepGear';
 import { StepMatch } from './StepMatch';
 import { StepAvailability } from './StepAvailability';
 import { StepBooking } from './StepBooking';
 import { Success } from './Success';
-import { emptyCustomer, type Created, type Recs, type WizardState } from './state';
+import { MAX_PEOPLE, PRESETS, newPerson, type Created, type GroupType, type Person, type Recs, type WizardState } from './state';
 
-const KEY = 'playrent-wizard-v1';
+const KEY = 'playrent-wizard-v2';
 
 const initial = (): WizardState => ({
   step: 0,
-  customer: emptyCustomer,
-  mode: 'kit',
-  kitType: 'ski',
-  addons: [],
-  customCats: [],
+  phone: '',
+  groupType: 'solo',
+  people: [{ ...newPerson('Я'), id: 'p0' }],
   start: addDays(todayISO(), 1),
   days: 1,
   pickupTime: '',
-  picks: {},
   consent: false,
 });
 
@@ -37,7 +35,7 @@ export function BookingWizard() {
   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [gearError, setGearError] = useState('');
-  const [recs, setRecs] = useState<Recs | null>(null);
+  const [rawRecs, setRawRecs] = useState<(Recs | null)[]>([]);
   const [disclaimer, setDisclaimer] = useState('');
   const [loading, setLoading] = useState(false);
   const [recError, setRecError] = useState('');
@@ -45,9 +43,14 @@ export function BookingWizard() {
   const [submitError, setSubmitError] = useState('');
   const [created, setCreated] = useState<Created | null>(null);
   const [slotRefresh, setSlotRefresh] = useState(0);
+  const [active, setActive] = useState(0);
   const topRef = useRef<HTMLDivElement>(null);
 
   const patch = useCallback((p: Partial<WizardState>) => setS((prev) => ({ ...prev, ...p })), []);
+  const patchPerson = useCallback(
+    (i: number, p: Partial<Person>) => setS((prev) => ({ ...prev, people: prev.people.map((x, k) => (k === i ? { ...x, ...p } : x)) })),
+    [],
+  );
 
   // --- Відновлення/збереження прогресу (sessionStorage) ---
   useEffect(() => {
@@ -56,9 +59,8 @@ export function BookingWizard() {
       if (raw) {
         const saved = JSON.parse(raw) as WizardState;
         const base = initial();
-        // Минула дата → скидаємо на «завтра»
-        const start = saved.start >= todayISO() ? saved.start : base.start;
-        setS({ ...base, ...saved, start, consent: false, pickupTime: saved.start >= todayISO() ? saved.pickupTime : '' });
+        const fresh = saved.start >= todayISO();
+        setS({ ...base, ...saved, start: fresh ? saved.start : base.start, consent: false, pickupTime: fresh ? saved.pickupTime : '' });
       }
     } catch {}
     setHydrated(true);
@@ -67,19 +69,24 @@ export function BookingWizard() {
     if (hydrated && !created) sessionStorage.setItem(KEY, JSON.stringify(s));
   }, [s, hydrated, created]);
 
-  const cats = useMemo(() => selectedCategories(s), [s.mode, s.kitType, s.addons, s.customCats]); // eslint-disable-line react-hooks/exhaustive-deps
-  const catsKey = cats.join(',');
-  const cu = s.customer;
+  // Ключ параметрів, від яких залежить підбір
+  const fetchKey = JSON.stringify([
+    s.people.map((p) => [p.heightCm, p.weightKg, p.footEu, p.level, selectedCategories(p).join(',')]),
+    s.start,
+    s.days,
+  ]);
 
-  // --- Завантаження підбору та наявності ---
+  // --- Завантаження підбору та наявності для всієї групи ---
   const fetchRecs = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
       setRecError('');
-      const r = await api<{ recommendations: Recs; disclaimer: string }>('/api/recommend', {
+      const r = await api<{ results: Recs[]; disclaimer: string }>('/api/recommend', {
         body: {
-          customer: { heightCm: cu.heightCm, weightKg: cu.weightKg, footEu: cu.footEu, level: cu.level },
-          categories: catsKey.split(',').filter(Boolean),
+          people: s.people.map((p) => ({
+            customer: { heightCm: p.heightCm, weightKg: p.weightKg, footEu: p.footEu, level: p.level },
+            categories: selectedCategories(p),
+          })),
           start: s.start,
           days: s.days,
         },
@@ -91,64 +98,162 @@ export function BookingWizard() {
         if (r.error.code !== 'aborted') setRecError(r.error.message);
         return;
       }
-      setRecs(r.data.recommendations);
+      setRawRecs(r.data.results);
       setDisclaimer(r.data.disclaimer);
-      // Автоматичний вибір найкращої доступної позиції для категорій без вибору
+      // Авто-вибір: послідовно по учасниках, з урахуванням того, що одиниць може бути менше, ніж людей
       setS((prev) => {
-        const picks: Partial<Record<Category, number>> = {};
-        for (const rec of r.data.recommendations) {
-          const cur = prev.picks[rec.category];
-          if (cur && rec.candidates.some((c) => c.item.id === cur)) picks[rec.category] = cur;
-          else {
-            const best = rec.candidates.find((c) => c.free > 0 && c.fit.grade !== 'poor') ?? rec.candidates.find((c) => c.free > 0);
-            if (best) picks[rec.category] = best.item.id;
+        const used = new Map<number, number>();
+        const people = prev.people.map((p, pi) => {
+          const picks: Partial<Record<Category, number>> = {};
+          for (const rec of r.data.results[pi] ?? []) {
+            const left = (c: Candidate) => c.free - (used.get(c.item.id) ?? 0);
+            const cur = p.picks[rec.category];
+            let choice = rec.candidates.find((c) => c.item.id === cur && left(c) > 0);
+            if (!choice) choice = rec.candidates.find((c) => left(c) > 0 && c.fit.grade !== 'poor') ?? rec.candidates.find((c) => left(c) > 0);
+            if (!choice && cur) choice = rec.candidates.find((c) => c.item.id === cur);
+            if (choice) {
+              picks[rec.category] = choice.item.id;
+              used.set(choice.item.id, (used.get(choice.item.id) ?? 0) + 1);
+            }
           }
-        }
-        return { ...prev, picks };
+          return { ...p, picks };
+        });
+        return { ...prev, people };
       });
     },
-    [cu.heightCm, cu.weightKg, cu.footEu, cu.level, catsKey, s.start, s.days],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fetchKey],
   );
 
   useEffect(() => {
-    if (!hydrated || s.step < 2 || s.step > 4 || !catsKey || created) return;
+    if (!hydrated || s.step < 2 || s.step > 4 || created) return;
+    if (s.people.some((p) => selectedCategories(p).length === 0)) return;
     const ac = new AbortController();
     const t = setTimeout(() => fetchRecs(ac.signal), 200);
     return () => { clearTimeout(t); ac.abort(); };
-  }, [hydrated, s.step, fetchRecs, catsKey, created]);
+  }, [hydrated, s.step, fetchRecs, created]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Скоригована наявність: віднімаємо позиції, які вже обрали ІНШІ учасники групи
+  const recsByPerson: (Recs | null)[] = useMemo(() => {
+    if (rawRecs.length !== s.people.length) return s.people.map(() => null);
+    return s.people.map((_, pi) => {
+      const recs = rawRecs[pi];
+      if (!recs) return null;
+      return recs.map((rec) => ({
+        ...rec,
+        candidates: rec.candidates.map((c) => {
+          let others = 0;
+          s.people.forEach((q, qi) => {
+            if (qi === pi) return;
+            for (const id of Object.values(q.picks)) if (id === c.item.id) others++;
+          });
+          return { ...c, free: Math.max(0, c.free - others) };
+        }),
+      }));
+    });
+  }, [rawRecs, s.people]);
 
   const goto = (n: number, d?: 'fwd' | 'back') => {
     setDir(d ?? (n >= s.step ? 'fwd' : 'back'));
+    setActive(0);
     patch({ step: n });
     setTimeout(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
 
+  // --- Дії з групою ---
+  const applyPreset = (t: GroupType) => {
+    const pr = PRESETS.find((p) => p.type === t)!;
+    setS((prev) => {
+      const people = pr.roles.map((role, i) => {
+        const old = prev.people[i];
+        return old ? { ...old, role } : newPerson(role);
+      });
+      // «Сім’я» тощо — спільне прізвище
+      if (pr.sharedSurname && people[0].lastName) for (const p of people) if (!p.lastName) p.lastName = people[0].lastName;
+      // Для «компанії» залишаємо вже наявних людей, якщо їх більше пресету
+      const extra = t === 'friends' ? prev.people.slice(people.length) : [];
+      return { ...prev, groupType: t, people: [...people, ...extra] };
+    });
+    setActive(0);
+    setErrors({});
+  };
+  const addPerson = () => {
+    setS((prev) => {
+      if (prev.people.length >= MAX_PEOPLE) return prev;
+      const n = prev.people.length + 1;
+      const pr = PRESETS.find((p) => p.type === prev.groupType)!;
+      const np = newPerson(pr.sharedSurname ? '' : `Друг ${n}`);
+      if (pr.sharedSurname) np.lastName = prev.people[0]?.lastName ?? '';
+      return { ...prev, people: [...prev.people, np] };
+    });
+    setActive(s.people.length);
+  };
+  const removePerson = (i: number) => {
+    setS((prev) => (prev.people.length <= 1 ? prev : { ...prev, people: prev.people.filter((_, k) => k !== i) }));
+    setActive(-1);
+    setErrors({});
+  };
+  const onPerson = (i: number, p: Partial<Person>) => {
+    setS((prev) => {
+      const pr = PRESETS.find((x) => x.type === prev.groupType)!;
+      let people = prev.people.map((x, k) => (k === i ? { ...x, ...p } : x));
+      // Спільне прізвище для родини: поки прізвище інших порожнє або збігалось зі старим значенням першого
+      if (i === 0 && p.lastName !== undefined && pr.sharedSurname) {
+        const old = prev.people[0].lastName;
+        people = people.map((x, k) => (k > 0 && (x.lastName === '' || x.lastName === old) ? { ...x, lastName: p.lastName! } : x));
+      }
+      return { ...prev, people };
+    });
+    setErrors({});
+  };
+  const applyGearToAll = (i: number) =>
+    setS((prev) => {
+      const src = prev.people[i];
+      return { ...prev, people: prev.people.map((x) => ({ ...x, mode: src.mode, kitType: src.kitType, addons: src.addons, customCats: src.customCats, picks: {} })) };
+    });
+
   // --- Валідація кроків ---
-  const validateCustomer = () => {
-    const p = customerSchema.safeParse({ ...cu, level: cu.level || undefined });
-    if (p.success) { setErrors({}); return true; }
-    const m = zodMessage(p.error).fields;
-    if (m.level) m.level = 'Оберіть рівень катання';
-    setErrors(m);
-    return false;
+  const validatePeople = () => {
+    const errs: Record<string, string> = {};
+    if (!normalizePhone(s.phone)) errs.phone = 'Невірний номер. Формат: +380 XX XXX XX XX';
+    s.people.forEach((p, i) => {
+      const r = personSchema.safeParse({ ...p, level: p.level || undefined });
+      if (!r.success) for (const [k, v] of Object.entries(zodMessage(r.error).fields)) errs[`${i}.${k}`] = k === 'level' ? 'Оберіть рівень катання' : v;
+    });
+    setErrors(errs);
+    if (Object.keys(errs).length) {
+      const first = s.people.findIndex((_, i) => Object.keys(errs).some((k) => k.startsWith(`${i}.`)));
+      if (first >= 0) setActive(first);
+      return false;
+    }
+    return true;
   };
 
-  const chosen = (recs ?? []).flatMap((r) => {
-    const c = r.candidates.find((x) => x.item.id === s.picks[r.category]);
-    return c ? [c] : [];
-  });
-  const allPicked = !!recs && recs.length === cats.length && recs.every((r) => !!r.candidates.find((x) => x.item.id === s.picks[r.category]));
-  const allInStock = allPicked && chosen.every((c) => c.free > 0);
-  const price = calcPrice(chosen.map((c) => c.item.pricePerDay), s.days);
+  const chosenAll = s.people.flatMap((p, pi) =>
+    (recsByPerson[pi] ?? []).flatMap((r) => {
+      const c = r.candidates.find((x) => x.item.id === p.picks[r.category]);
+      return c ? [c] : [];
+    }),
+  );
+  const allPicked =
+    recsByPerson.every(Boolean) &&
+    s.people.every((p, pi) => (recsByPerson[pi] ?? []).length === selectedCategories(p).length && (recsByPerson[pi] ?? []).every((r) => r.candidates.some((x) => x.item.id === p.picks[r.category])));
+  const allInStock = allPicked && chosenAll.every((c) => c.free > 0);
+  const price = calcPrice(chosenAll.map((c) => c.item.pricePerDay), s.days);
 
   const submit = async () => {
     setSubmitError('');
     setSubmitting(true);
     const r = await api<Created>('/api/bookings', {
       body: {
-        customer: { ...cu, heightCm: Number(cu.heightCm), weightKg: Number(cu.weightKg), footEu: Number(cu.footEu) },
+        phone: s.phone,
+        groupType: s.groupType,
+        people: s.people.map((p) => ({
+          role: p.role, firstName: p.firstName, lastName: p.lastName,
+          heightCm: Number(p.heightCm), weightKg: Number(p.weightKg), footEu: Number(p.footEu), level: p.level,
+          itemIds: selectedCategories(p).flatMap((c) => (p.picks[c] ? [p.picks[c]!] : [])),
+        })),
         rental: { startDate: s.start, days: s.days, pickupTime: s.pickupTime },
-        itemIds: chosen.map((c) => c.item.id),
       },
     });
     setSubmitting(false);
@@ -165,17 +270,18 @@ export function BookingWizard() {
     else if (e.code === 'slot_full') { patch({ pickupTime: '' }); setSlotRefresh((n) => n + 1); }
     else if (e.code === 'validation' && e.details) {
       const f: Record<string, string> = {};
-      for (const [k, v] of Object.entries(e.details as Record<string, string>)) f[k.replace(/^customer\./, '')] = v;
+      for (const [k, v] of Object.entries(e.details as Record<string, string>)) f[k.replace(/^people\./, '')] = v;
       setErrors(f);
-      if (Object.keys(f).some((k) => ['firstName', 'lastName', 'phone', 'heightCm', 'weightKg', 'footEu', 'level'].includes(k))) goto(0, 'back');
+      goto(0, 'back');
     }
   };
 
   const next = () => {
-    if (s.step === 0) { if (validateCustomer()) goto(1); }
+    if (s.step === 0) { if (validatePeople()) goto(1); }
     else if (s.step === 1) {
-      if (!cats.length) { setGearError('Оберіть хоча б одну позицію'); return; }
-      setGearError(''); setRecs(null); goto(2);
+      const bad = s.people.findIndex((p) => selectedCategories(p).length === 0);
+      if (bad >= 0) { setGearError(`Оберіть спорядження для учасника ${bad + 1}`); setActive(bad); return; }
+      setGearError(''); setRawRecs([]); goto(2);
     }
     else if (s.step === 2) { if (allPicked && !loading) goto(3); }
     else if (s.step === 3) { if (allInStock && !loading) goto(4); }
@@ -183,23 +289,24 @@ export function BookingWizard() {
   };
 
   const nextDisabled =
-    (s.step === 1 && cats.length === 0) ||
     (s.step === 2 && (!allPicked || loading)) ||
     (s.step === 3 && (!allInStock || loading)) ||
     (s.step === 4 && (!s.pickupTime || !s.consent || submitting || !allInStock));
 
-  const nextLabel = ['Далі: спорядження', 'Підібрати комплект', 'Перевірити наявність', 'Обрати дату й час', 'Підтвердити бронювання'][s.step];
+  const nextLabel = ['Далі: спорядження', 'Підібрати комплекти', 'Перевірити наявність', 'Обрати дату й час', 'Підтвердити бронювання'][s.step];
 
   const reset = () => {
     sessionStorage.removeItem(KEY);
-    setCreated(null); setRecs(null); setS(initial()); setErrors({}); setSubmitError('');
+    setCreated(null); setRawRecs([]); setS(initial()); setErrors({}); setSubmitError(''); setActive(0);
   };
 
-  if (!hydrated)
-    return <div className="mx-auto max-w-2xl px-5 py-16"><div className="skeleton h-96 rounded-3xl" /></div>;
+  if (!hydrated) return <div className="mx-auto max-w-2xl px-5 py-16"><div className="skeleton h-96 rounded-3xl" /></div>;
+  if (created) return <div className="mx-auto max-w-2xl px-5 py-10"><Success created={created} onNew={reset} /></div>;
 
-  if (created)
-    return <div className="mx-auto max-w-2xl px-5 py-10"><Success created={created} onNew={reset} /></div>;
+  const pick = (pi: number, c: Category, id: number) =>
+    setS((prev) => ({ ...prev, people: prev.people.map((x, k) => (k === pi ? { ...x, picks: { ...x.picks, [c]: id } } : x)) }));
+  const removeCat = (pi: number, c: Category) =>
+    setS((prev) => ({ ...prev, people: prev.people.map((x, k) => (k === pi ? { ...x, customCats: x.customCats.filter((y) => y !== c), picks: { ...x.picks, [c]: undefined } } : x)) }));
 
   return (
     <div ref={topRef} className="scroll-mt-20">
@@ -207,31 +314,29 @@ export function BookingWizard() {
 
       <div className="mx-auto max-w-2xl px-5 pb-40 pt-4">
         <div key={s.step} className={dir === 'fwd' ? 'animate-step-fwd' : 'animate-step-back'}>
-          {s.step === 0 && <StepCustomer value={cu} errors={errors} onChange={(p) => { patch({ customer: { ...cu, ...p } }); setErrors({}); }} />}
+          {s.step === 0 && (
+            <StepGroup s={s} errors={errors} active={active} setActive={setActive} onPreset={applyPreset} onPerson={onPerson}
+              onAdd={addPerson} onRemove={removePerson} onPhone={(v) => { patch({ phone: v }); setErrors({}); }} />
+          )}
           {s.step === 1 && (
             <>
-              <StepGear s={s} onChange={(p) => { patch(p); setGearError(''); }} />
+              <StepGearGroup s={s} active={active} setActive={setActive} onPerson={(i, p) => { patchPerson(i, p); setGearError(''); }} onApplyAll={applyGearToAll} />
               {gearError && <p role="alert" className="err mt-3">{gearError}</p>}
             </>
           )}
           {s.step === 2 && (
-            <StepMatch
-              recs={recs} loading={loading} error={recError} picks={s.picks} disclaimer={disclaimer}
-              onPick={(c, id) => patch({ picks: { ...s.picks, [c]: id } })}
-              start={s.start} days={s.days} onPeriod={(p) => patch({ ...p, pickupTime: p.start ? '' : s.pickupTime })}
-              canRemove={s.mode === 'custom' ? cats.length > 1 : false}
-              onRemove={(c) => patch({ customCats: s.customCats.filter((x) => x !== c), picks: { ...s.picks, [c]: undefined } })}
-            />
+            <StepMatch people={s.people} recsByPerson={recsByPerson} loading={loading} error={recError} disclaimer={disclaimer}
+              onPick={pick} start={s.start} days={s.days} onPeriod={(p) => patch({ ...p, pickupTime: p.start ? '' : s.pickupTime })}
+              onRemove={removeCat} active={active} setActive={setActive} />
           )}
           {s.step === 3 && (
-            <StepAvailability recs={recs} loading={loading} picks={s.picks} start={s.start} days={s.days}
-              onPick={(c, id) => patch({ picks: { ...s.picks, [c]: id } })} onBack={() => goto(2, 'back')} />
+            <StepAvailability people={s.people} recsByPerson={recsByPerson} loading={loading} start={s.start} days={s.days}
+              onPick={pick} onBack={() => goto(2, 'back')} active={active} setActive={setActive} />
           )}
-          {s.step === 4 && <StepBooking s={s} recs={recs} onChange={patch} error={submitError} slotRefresh={slotRefresh} />}
+          {s.step === 4 && <StepBooking s={s} recsByPerson={recsByPerson} onChange={patch} error={submitError} slotRefresh={slotRefresh} />}
         </div>
       </div>
 
-      {/* Нижня панель дій — закріплена, зручна для великого пальця */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/[.08] bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-5 pb-safe pt-3">
           {s.step > 0 && (
@@ -240,12 +345,12 @@ export function BookingWizard() {
             </button>
           )}
           <div className="hidden min-w-[86px] sm:block">
-            {s.step >= 2 && chosen.length > 0 && (<><div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">Разом</div><div className="font-bold">{formatUAH(price.total)}</div></>)}
+            {s.step >= 2 && chosenAll.length > 0 && (<><div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">Разом · {s.people.length} {s.people.length === 1 ? 'особа' : 'осіб'}</div><div className="font-bold">{formatUAH(price.total)}</div></>)}
           </div>
           <button className="btn btn-primary flex-1" onClick={next} disabled={nextDisabled} data-testid="next">
             {submitting ? <Spinner /> : null}
             <span>{nextLabel}</span>
-            {s.step >= 2 && chosen.length > 0 && <span className="rounded-lg bg-white/15 px-2 py-0.5 text-[13px] sm:hidden">{formatUAH(price.total)}</span>}
+            {s.step >= 2 && chosenAll.length > 0 && <span className="rounded-lg bg-white/15 px-2 py-0.5 text-[13px] sm:hidden">{formatUAH(price.total)}</span>}
           </button>
         </div>
       </div>

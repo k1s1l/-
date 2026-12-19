@@ -52,4 +52,5 @@ export const PICKUP_SLOTS: string[] = (() => {
 /** Максимум бронювань на один слот видачі — захист від черг. */
 export const SLOT_CAPACITY = 6;
 export const MAX_DAYS = 14;
+export const MAX_PEOPLE = 30;
 export const MAX_ADVANCE_DAYS = 120;

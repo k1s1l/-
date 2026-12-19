@@ -17,16 +17,19 @@ export async function POST(req: Request) {
       const m = zodMessage(parsed.error);
       throw new AppError(400, 'validation', m.message, m.fields);
     }
-    const { customer, categories, start, days } = parsed.data;
+    const { people, start, days } = parsed.data;
     const end = addDays(start, days - 1);
-    const result = recommend(
-      getDb(),
-      { heightCm: customer.heightCm, weightKg: customer.weightKg, footEu: customer.footEu, level: customer.level as 1 | 2 | 3 },
-      categories as Category[],
-      start,
-      end,
+    const db = getDb();
+    const results = people.map(({ customer, categories }) =>
+      recommend(
+        db,
+        { heightCm: customer.heightCm, weightKg: customer.weightKg, footEu: customer.footEu, level: customer.level as 1 | 2 | 3 },
+        categories as Category[],
+        start,
+        end,
+      ),
     );
-    return NextResponse.json({ recommendations: result, disclaimer: FIT_DISCLAIMER });
+    return NextResponse.json({ results, disclaimer: FIT_DISCLAIMER });
   } catch (e) {
     return handleError(e);
   }

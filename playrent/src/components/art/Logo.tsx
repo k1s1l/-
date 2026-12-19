@@ -14,7 +14,7 @@ export function Wordmark({ light = false }: { light?: boolean }) {
     <span className="inline-flex items-center gap-2.5">
       <LogoMark />
       <span className={`font-display text-[15px] font-bold tracking-[.08em] ${light ? 'text-white' : 'text-ink'}`}>
-        PLAY<span className={light ? 'text-frost-300' : 'text-ink-500'}> RENT</span>
+        PLAY
       </span>
     </span>
   );

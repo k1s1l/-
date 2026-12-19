@@ -12,6 +12,7 @@ export interface TicketData {
   pickupTime: string;
   total: number;
   items: { category: Category; name: string; sizeText: string }[];
+  people?: { name: string; role: string; items: { category: Category; name: string; sizeText: string }[] }[];
   isDemo?: boolean;
 }
 
@@ -23,7 +24,7 @@ export function BookingTicket({ b, qr }: { b: TicketData; qr: string }) {
       <div className="overflow-hidden rounded-[28px] bg-white shadow-lift ring-1 ring-ink/10">
         <div className="relative bg-ink px-6 pb-7 pt-6 text-white">
           <div className="flex items-center justify-between">
-            <span className="font-display text-[13px] font-bold tracking-[.12em]">PLAY RENT</span>
+            <span className="font-display text-[13px] font-bold tracking-[.12em]">PLAY</span>
             <StatusBadge status={b.status} className="!bg-white !text-ink !ring-white" />
           </div>
           <p className="mt-6 text-[12px] font-semibold uppercase tracking-[.16em] text-frost-300">Номер бронювання</p>
@@ -47,12 +48,27 @@ export function BookingTicket({ b, qr }: { b: TicketData; qr: string }) {
             <div className="flex justify-between gap-4"><dt className="text-ink-500">Отримання</dt><dd className="font-semibold">{b.pickupTime}</dd></div>
             <div className="flex justify-between gap-4"><dt className="text-ink-500">Вартість</dt><dd className="font-semibold">{formatUAH(b.total)}</dd></div>
           </dl>
+          {b.people && b.people.length > 1 ? (
+            <div className="mt-4 space-y-3 border-t border-ink/[.07] pt-4 text-[13.5px]">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-ink-500">Учасників: {b.people.length}</p>
+              {b.people.map((p, k) => (
+                <div key={k} className="rounded-2xl bg-frost-50 p-3">
+                  <p className="font-bold">{p.name}{p.role ? <span className="font-medium text-ink-500"> · {p.role}</span> : null}</p>
+                  <ul className="mt-1.5 space-y-1">
+                    {p.items.map((i, n) => (
+                      <li key={n} className="flex justify-between gap-3"><span className="text-ink-500">{CATEGORY_LABEL[i.category]}</span><span className="text-right font-semibold">{i.sizeText}</span></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
           <ul className="mt-4 space-y-1.5 border-t border-ink/[.07] pt-4 text-[13.5px]">
             {b.items.map((i, k) => (
               <li key={k} className="flex justify-between gap-3"><span className="text-ink-500">{CATEGORY_LABEL[i.category]}</span><span className="text-right font-semibold">{i.name} <span className="text-ink-400">· {i.sizeText}</span></span></li>
             ))}
           </ul>
-          {b.isDemo !== false && <p className="mt-4 rounded-xl bg-frost-50 p-2.5 text-center text-[11.5px] text-ink-500">Демонстраційне бронювання — не діє у реальному прокаті</p>}
+          )}
         </div>
       </div>
     </div>

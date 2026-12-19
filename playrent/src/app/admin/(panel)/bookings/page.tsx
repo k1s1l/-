@@ -53,10 +53,10 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
               <Link href={`/admin/bookings/${b.id}`} className="card flex flex-col gap-2 p-4 transition hover:-translate-y-0.5 hover:shadow-lift md:grid md:grid-cols-[110px_1.3fr_1.2fr_90px_auto] md:items-center md:gap-4">
                 <span className="font-display text-[13px] font-bold tracking-wider text-ink-600">{b.code}</span>
                 <span className="min-w-0">
-                  <span className="block truncate font-bold">{b.lastName} {b.firstName}</span>
+                  <span className="block truncate font-bold">{b.lastName} {b.firstName}{b.people.length > 1 && <span className="ml-2 rounded-md bg-frost-100 px-1.5 py-0.5 align-middle text-[11px] font-bold text-ink-600">+{b.people.length - 1} · {b.people.length} осіб</span>}</span>
                   <span className="block text-[12.5px] text-ink-500">{formatPhone(b.phone)}</span>
                 </span>
-                <span className="text-[13px] text-ink-600">{formatDateRange(b.startDate, b.endDate)} · <strong>{b.pickupTime}</strong><span className="block text-ink-400">{b.items.length} поз.</span></span>
+                <span className="text-[13px] text-ink-600">{formatDateRange(b.startDate, b.endDate)} · <strong>{b.pickupTime}</strong><span className="block text-ink-400">{b.people.length > 1 ? `${b.people.length} осіб · ` : ""}{b.items.length} поз.</span></span>
                 <span className="font-bold md:text-right">{formatUAH(b.total)}</span>
                 <StatusBadge status={b.status} className="w-fit md:justify-self-end" />
               </Link>

@@ -18,7 +18,7 @@ export function Success({ created, onNew }: { created: Created; onNew: () => voi
           Статус — «Очікує підтвердження». Співробітник підтвердить бронь і підготує комплект до {b.pickupTime}. Збережіть QR-код.
         </p>
       </div>
-      <BookingTicket b={b} qr={created.qr} />
+      <BookingTicket b={{ ...b, people: b.people.map((p) => ({ name: `${p.firstName} ${p.lastName}`, role: p.role, items: p.items })) }} qr={created.qr} />
       <div className="mx-auto flex max-w-md flex-col gap-2.5 sm:flex-row">
         <button className="btn btn-ice flex-1" onClick={async () => { await navigator.clipboard?.writeText(b.code).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>
           {copied ? 'Скопійовано ✓' : 'Скопіювати номер'}

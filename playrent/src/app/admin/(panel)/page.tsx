@@ -42,7 +42,7 @@ export default function Dashboard() {
         <Stat label="Очікують відвідувачів" value={st.waiting} sub="ще не отримали комплект" />
         <Stat label="Видано комплектів" value={st.issued} sub="зараз на руках" />
         <Stat label="Вільного обладнання" value={st.freeUnits} sub={`з ${st.totalUnits} одиниць сьогодні`} />
-        <Stat label="Виручка (демо)" value={formatUAH(st.revenueToday)} sub={`всього ${formatUAH(st.revenueTotal)}`} />
+        <Stat label="Виручка" value={formatUAH(st.revenueToday)} sub={`всього ${formatUAH(st.revenueTotal)}`} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
