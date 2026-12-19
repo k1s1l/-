@@ -1,9 +1,9 @@
-// ====== НАЛАШТУВАННЯ (змініть під себе) ======
+// ====== НАЛАШТУВАННЯ ======
 // Ім’я користувача в Telegram БЕЗ @. Замовлення з форми відкриваються в чаті з вами.
 const TELEGRAM_USERNAME = "sad1knof";
-const PRODUCT = "Нічник-проектор «Космонавт»";
-const PRICE = 499;              // грн за 1 шт.
-// =============================================
+const PRODUCT = "Портативний компресор ATJ-201";
+const PRICE = 1399;             // грн за 1 шт.
+// ==========================
 
 document.getElementById("year").textContent = new Date().getFullYear();
 
@@ -52,26 +52,14 @@ form.addEventListener("submit", e => {
   window.open(`https://t.me/${TELEGRAM_USERNAME}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 });
 
-
 // ===== Анімація входу =====
 (function () {
   const root = document.documentElement;
   const intro = document.getElementById("intro");
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // зірки на фоні заставки
-  const box = document.getElementById("introStars");
-  for (let i = 0; i < 70; i++) {
-    const s = document.createElement("i");
-    s.className = "star";
-    s.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;` +
-      `--d:${2 + Math.random() * 3}s;--l:${Math.random() * 2}s;--o:${0.4 + Math.random() * 0.6}`;
-    box.appendChild(s);
-  }
-
-  // поява блоків при прокручуванні
   function setupReveal() {
-    const items = document.querySelectorAll(".sec h2, .card, .gallery, .specs, .box, .order__info, .form, details");
+    const items = document.querySelectorAll(".sec h2, .card, .gallery, .specs, .box, .order__info, .form, details, .rounded");
     items.forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--rd", ((i % 3) * 0.08) + "s"); });
     if (reduce || !("IntersectionObserver" in window)) { items.forEach(el => el.classList.add("in")); return; }
     const io = new IntersectionObserver(es => es.forEach(e => {
@@ -83,25 +71,31 @@ form.addEventListener("submit", e => {
   let finished = false;
   function finish() {
     if (finished) return; finished = true;
-    try { sessionStorage.setItem("introSeen", "1"); } catch (e) {}
+    try { sessionStorage.setItem("introSeen2", "1"); } catch (e) {}
     intro.classList.add("is-done");
     document.body.classList.remove("lock");
     root.classList.add("ready");
-    setTimeout(() => intro.remove(), 1000);
+    setTimeout(() => intro.remove(), 900);
   }
 
   setupReveal();
-  if (reduce || root.classList.contains("no-intro")) {
-    root.classList.add("ready");
-    return;
-  }
+  if (reduce || root.classList.contains("no-intro")) { root.classList.add("ready"); return; }
+
+  // цифри манометра на заставці: 0.0 → 2.5 бар
+  const num = document.getElementById("gaugeNum");
+  const t0 = performance.now() + 400, dur = 2000;
+  (function tick(t) {
+    const k = Math.min(1, Math.max(0, (t - t0) / dur));
+    num.textContent = (2.5 * (1 - Math.pow(1 - k, 3))).toFixed(1);
+    if (k < 1 && !finished) requestAnimationFrame(tick);
+  })(performance.now());
+
   document.body.classList.add("lock");
-  intro.addEventListener("click", finish);          // можна пропустити кліком
-  setTimeout(finish, 2900);
+  intro.addEventListener("click", finish);
+  setTimeout(finish, 3000);
 })();
 
-
-// Нижня кнопка зникає, коли видно саму форму замовлення
+// Нижня кнопка зникає, коли видно форму замовлення
 (function () {
   const cta = document.getElementById("stickyCta");
   const order = document.getElementById("order");
