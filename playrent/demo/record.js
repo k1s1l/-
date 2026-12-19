@@ -5,12 +5,12 @@ const BASE = process.env.BASE_URL || 'http://localhost:3000';
 const RAW = path.join(__dirname, 'raw');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const initCap = () => {
+const initCap = (pos) => {
   const mk = () => {
     let d = document.getElementById('__cap');
     if (!d) {
       d = document.createElement('div'); d.id = '__cap';
-      d.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483647;background:rgba(11,31,58,.94);color:#fff;font:600 14px/1.25 system-ui,sans-serif;padding:9px 16px;border-radius:999px;max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none;border:1px solid rgba(255,255,255,.25)';
+      d.style.cssText = 'position:fixed;left:50%;'+pos+';transform:translateX(-50%);z-index:2147483647;background:rgba(11,31,58,.94);color:#fff;font:600 14px/1.25 system-ui,sans-serif;padding:9px 16px;border-radius:999px;max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.25);pointer-events:none;border:1px solid rgba(255,255,255,.25)';
       (document.body || document.documentElement).appendChild(d);
     }
     d.textContent = sessionStorage.getItem('cap') || ''; d.style.display = d.textContent ? 'block' : 'none';
@@ -39,10 +39,12 @@ const wrap = (p) => {
   // ---------- ЧАСТИНА 1: клієнт (мобільний) ----------
   if (process.env.PART !== 'admin') {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'uk-UA', recordVideo: { dir: RAW, size: { width: 780, height: 1688 } } });
-    await ctx.addInitScript(initCap);
+    await ctx.addInitScript(initCap, 'top:10px');
     const p = wrap(await ctx.newPage());
-    await p.goto(BASE + '/'); await sleep(800);
-    await cap(p, '1 · Головна сторінка PLAY RENT'); await sleep(2800);
+    await p.goto(BASE + '/'); await sleep(500);
+    await cap(p, '1 · Заставка при запуску: відео курорту'); await sleep(6500);
+    await p.click('text=Пропустити'); await sleep(1500);
+    await cap(p, 'Головна сторінка PLAY'); await sleep(2500);
     await scroll(p, 900); await cap(p, 'Переваги попереднього бронювання'); await sleep(1500);
     await scroll(p, 1700); await sleep(1300);
     await scroll(p, 3000); await cap(p, 'Інформація про прокат'); await sleep(1500);
@@ -50,26 +52,33 @@ const wrap = (p) => {
     await cap(p, 'Натискаємо «Забронювати спорядження»');
     await p.click('a:has-text("Забронювати спорядження")'); await p.waitForURL('**/book'); await sleep(1200);
 
-    await cap(p, '2 · Крок 1: дані відвідувача');
-    await type(p, 'input[name=firstName]', 'Ірина'); await type(p, 'input[name=lastName]', 'Демченко');
-    await type(p, 'input[name=phone]', '0675551234');
-    await scrollBy(p, 260);
-    await type(p, 'input[name=heightCm]', '172'); await type(p, 'input[name=weightKg]', '64'); await type(p, 'input[name=footEu]', '40');
-    await scrollBy(p, 300); await p.click('button[role=radio]:has-text("Середній")'); await sleep(1400);
+    await cap(p, '2 · Крок 1: хто катається — обираємо «Сім’я»');
+    await sleep(1200); await p.click('[role=radio]:has-text("З другом")'); await sleep(900);
+    await p.click('[role=radio]:has-text("Сім’я")'); await sleep(1500);
+    await cap(p, 'Група з 4 осіб; можна додати ще (до 30)');
+    await p.click('[aria-label="Більше учасників"]'); await sleep(900); await p.click('[aria-label="Менше учасників"]'); await sleep(900);
+    await type(p, 'input[name=phone]', '0675551234'); await sleep(500);
+    const fam = [['Іван', 'Гуменюк', '182', '85', '44', 'Середній'], ['Леся', '', '168', '60', '39', 'Початківець'], ['Тимко', '', '140', '36', '34', 'Початківець'], ['Оля', '', '128', '28', '32', 'Початківець']];
+    for (let i = 0; i < 4; i++) {
+      await p.click(`[data-testid=person-card] >> nth=${i} >> button[aria-expanded]`);
+      await cap(p, `Учасник ${i + 1}: зріст, вага, розмір ноги, рівень`);
+      if (i === 0) { await type(p, 'input[name=firstName-0]', fam[0][0]); await type(p, 'input[name=lastName-0]', fam[0][1]); }
+      else await type(p, `input[name=firstName-${i}]`, fam[i][0]);
+      await p.fill(`input[name=heightCm-${i}]`, fam[i][2]); await p.fill(`input[name=weightKg-${i}]`, fam[i][3]); await p.fill(`input[name=footEu-${i}]`, fam[i][4]);
+      await p.click(`[data-testid=person-card] >> nth=${i} >> [role=radio]:has-text("${fam[i][5]}")`); await sleep(900);
+    }
+    await cap(p, 'Прізвище родини підставилось автоматично'); await sleep(1500);
     await p.click('[data-testid=next]'); await sleep(1500);
 
-    await cap(p, '3 · Крок 2: повний комплект або окремі елементи');
-    await sleep(1500); await p.click('[role=tab]:has-text("Окремі елементи")'); await sleep(1500);
-    await p.click('[role=tab]:has-text("Повний комплект")'); await sleep(1000);
-    await p.click('button:has-text("Захисне спорядження")'); await sleep(1300);
-    await cap(p, 'Повний комплект «Гірські лижі» + захист');
-    await sleep(1200); await p.click('[data-testid=next]');
+    await cap(p, '3 · Крок 2: спорядження для кожного (повний комплект / окремі елементи)');
+    await sleep(2500); await p.click('button:has-text("Застосувати цей набір до всіх")'); await sleep(2000);
+    await p.click('[data-testid=next]');
 
-    await cap(p, '4 · Крок 3: підбір за зростом, вагою, ногою та рівнем');
+    await cap(p, '4 · Крок 3: підбір окремо для кожного учасника');
     await p.waitForSelector('text=Підбір спорядження'); await sleep(2500);
-    await scrollBy(p, 700); await sleep(900); await scrollBy(p, 900); await sleep(900);
-    await cap(p, 'Підбір враховує розмір, вагу, жорсткість і рівень. Є застереження — остаточно підтверджує співробітник');
-    await scrollBy(p, 700); await sleep(1500);
+    await scrollBy(p, 600); await sleep(900); await scrollBy(p, 800); await sleep(900);
+    await cap(p, 'Врахованo зріст, вагу, ногу, рівень. Остаточно підтверджує співробітник');
+    await scrollBy(p, 700); await sleep(1200);
     await p.click('[data-testid=next]'); await sleep(1500);
 
     await cap(p, '5 · Крок 4: перевірка наявності з реального складу');
@@ -86,8 +95,8 @@ const wrap = (p) => {
     await cap(p, 'Підтверджуємо бронювання');
     await p.click('[data-testid=next]'); await p.waitForSelector('[data-testid=booking-code]'); await sleep(1000);
     code = (await p.textContent('[data-testid=booking-code]')).trim();
-    await cap(p, '7 · Унікальний номер та QR-код. Статус: «Очікує підтвердження»'); await scroll(p, 0); await sleep(4500);
-    await scrollBy(p, 650); await sleep(3500);
+    await cap(p, '7 · Один QR-код і номер на всю групу. Статус: «Очікує підтвердження»'); await scroll(p, 0); await sleep(4500);
+    await scrollBy(p, 650); await sleep(2500); await scrollBy(p, 600); await sleep(3000);
     await ctx.close();
   }
   console.log('code', code);
@@ -96,7 +105,7 @@ const wrap = (p) => {
   // ---------- ЧАСТИНА 2: адмін-панель (десктоп) ----------
   if (process.env.PART !== 'client') {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'uk-UA', recordVideo: { dir: RAW, size: { width: 1280, height: 800 } } });
-    await ctx.addInitScript(initCap);
+    await ctx.addInitScript(initCap, 'bottom:14px');
     const p = wrap(await ctx.newPage());
     await p.goto(BASE + '/admin'); await sleep(800);
     await cap(p, '8 · Адмін-панель захищена: перенаправлення на вхід'); await sleep(2200);
@@ -113,7 +122,7 @@ const wrap = (p) => {
     await cap(p, 'Знаходимо бронь клієнта за телефоном');
     await p.click(`text=${code}`); await p.waitForSelector('[data-testid=admin-code]'); await sleep(1500);
     await cap(p, '11 · Картка бронювання: параметри клієнта та закріплені одиниці складу'); await sleep(3500);
-    await scrollBy(p, 400); await sleep(2500); await scroll(p, 0);
+    await scrollBy(p, 400); await sleep(2500); await scrollBy(p, 500); await sleep(2500); await scroll(p, 0);
 
     await cap(p, '12 · Підтвердження бронювання'); await p.click('[data-testid=primary-action]'); await sleep(2300);
     await cap(p, 'Статус: «Готове до видачі»'); await p.click('[data-testid=primary-action]'); await sleep(2300);
