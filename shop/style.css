@@ -67,7 +67,7 @@ h2{font-size:clamp(1.6rem,3.4vw,2.3rem);margin:0 0 28px}
 /* gallery */
 .gallery{max-width:640px;margin:0 auto}
 .gallery__main{width:100%;border-radius:var(--radius);border:1px solid var(--line)}
-.gallery__thumbs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+.gallery__thumbs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
 .thumb{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:none;cursor:pointer;opacity:.65}
 .thumb img{width:100%;aspect-ratio:1;object-fit:cover}
 .thumb.is-on,.thumb:hover{opacity:1;border-color:var(--accent)}
