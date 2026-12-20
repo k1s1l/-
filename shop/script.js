@@ -1,6 +1,6 @@
 // ====== НАЛАШТУВАННЯ ======
 // Ім’я користувача в Telegram БЕЗ @. Замовлення з форми відкриваються в чаті з вами.
-const TELEGRAM_USERNAME = "sad1knof";
+const TELEGRAM_USERNAME = "avtokomfort_ua";
 const PRODUCT = "Портативний компресор ATJ-201";
 const PRICE = 1399;             // грн за 1 шт.
 // ==========================
