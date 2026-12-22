@@ -1,0 +1,10 @@
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: file:../data/archive.db
+      MEDIA_DIR: /app/data/media
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

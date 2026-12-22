@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Chat {
+  id        BigInt    @id
+  title     String
+  archiving Boolean   @default(false)
+  enabledAt DateTime?
+  enabledBy BigInt?
+  messages  Message[]
+}
+
+model Message {
+  id           Int       @id @default(autoincrement())
+  chatId       BigInt
+  messageId    Int
+  chat         Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  senderId     BigInt
+  senderName   String
+  username     String?
+  sentAt       DateTime
+  type         String
+  text         String?
+  searchText   String    @default("")
+  fileId       String?
+  fileUniqueId String?
+  fileName     String?
+  mimeType     String?
+  fileSize     Int?
+  filePath     String?
+  fileStatus   String? // pending | saved | too_large | failed
+  editedAt     DateTime?
+  deletedAt    DateTime? // когда удаление стало известно боту
+  deleteMethod String? // bot | probe
+  deletedBy    BigInt?
+  batchId      String?
+  revisions    Revision[]
+
+  @@unique([chatId, messageId])
+  @@index([deletedAt])
+  @@index([sentAt])
+  @@index([senderId])
+}
+
+model Revision {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  text      String?
+  savedAt   DateTime @default(now())
+}
