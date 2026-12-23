@@ -5,6 +5,7 @@ python tests/fake_bot_api.py  →  чат на http://127.0.0.1:8081/, API на 
 import asyncio
 import html
 import json
+import sys
 import time
 
 from aiohttp import web
@@ -93,4 +94,4 @@ def make_app() -> web.Application:
 
 
 if __name__ == "__main__":
-    web.run_app(make_app(), host="127.0.0.1", port=8081, print=None)
+    web.run_app(make_app(), host="127.0.0.1", port=int(sys.argv[1]) if len(sys.argv) > 1 else 8081, print=None)

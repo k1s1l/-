@@ -206,7 +206,7 @@ def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
     if not info.prizes:
         named = [clean_line(r)[:60] for _, r in place_lines[:3] if len(clean_line(r)) > 3 and not re.search(r"@|t\.me|жетон|https?:|призов\w* мест|^\w+_\w+$", r)]
         for m in [] if named else re.finditer(r"(?i)(?:разыгрыва\w+|разыграем|розігру\w+|розыгрыш|розіграш|win|giving away)\s+(?:for you\s+)?(?P<x>[^.!?\n]{4,80})", btxt):
-            x = clean_line(EMOJI.sub(" ", m["x"])).rstrip(" :;,—-")
+            x = re.sub(r"(?i)^(?:на|for)\s+", "", clean_line(EMOJI.sub(" ", m["x"])).rstrip(" :;,—-"))
             if re.search(r"\d", x) and len(x) > 5 and not DATE_LIKE.search(x) and not re.search(r"(?i)призов\w* мест", x):
                 named = [x]
                 break

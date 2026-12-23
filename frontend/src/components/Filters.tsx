@@ -1,5 +1,5 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { PrizeType, Verdict } from "../api";
 import { KIND, LANG, PRIZE, STATUS, TOPIC, VERDICT } from "../lib";
@@ -47,9 +47,9 @@ export function Filters({ lockPrize, total }: { lockPrize?: boolean; total?: num
   if (sp.get("source_id")) chips.push(["source_id", sp.get("source_id")!, "Один источник"]);
   const reset = () => { setQ(""); set((p) => { const nx = new URLSearchParams(); if (p.get("sort")) nx.set("sort", p.get("sort")!); return nx; }, { replace: true }); };
 
-  const group = (title: string, k: string, opts: string[][], multi: boolean) => (
+  const group = (title: string, k: string, opts: string[][], multi: boolean, extra?: ReactNode) => (
     <fieldset className="border-b border-line py-5 last:border-0"><legend className="float-left mb-3 w-full font-medium">{title}</legend>
-      <div className="clear-both flex flex-wrap gap-2">{opts.map(([v, l]) => <Chip key={v} on={multi ? sp.getAll(k).includes(v) || (k === "status" && v === "active" && !st.length) : sp.get(k) === v} onClick={() => (multi ? toggle(k, v) : one(k, v))}>{l}</Chip>)}</div></fieldset>
+      <div className="clear-both flex flex-wrap gap-2">{opts.map(([v, l]) => <Chip key={v} on={multi ? sp.getAll(k).includes(v) || (k === "status" && v === "active" && !st.length) : sp.get(k) === v} onClick={() => (multi ? toggle(k, v) : one(k, v))}>{l}</Chip>)}{extra}</div></fieldset>
   );
   return (
     <div className="mb-6 flex flex-col gap-3">
@@ -63,8 +63,7 @@ export function Filters({ lockPrize, total }: { lockPrize?: boolean; total?: num
       {!lockPrize && <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">{Object.entries(PRIZE).map(([k, { label, icon: I, tint }]) => <Chip key={k} on={sp.getAll("prize").includes(k)} onClick={() => toggle("prize", k)}><I size={16} style={{ color: tint }} aria-hidden />{label}</Chip>)}</div>}
       {chips.length > 0 && <div className="flex flex-wrap items-center gap-2">{chips.map(([k, v, l]) => <button key={k + v} type="button" onClick={() => toggle(k, v)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-raised px-3 text-sm text-soft hover:text-ink">{l}<X size={14} aria-label="Убрать фильтр" /></button>)}<button type="button" onClick={reset} className="min-h-9 px-2 text-sm text-violet-ink hover:underline">Сбросить всё</button></div>}
       <Sheet open={open} onClose={() => setOpen(false)} title="Фильтры" footer={<div className="flex gap-2"><Button onClick={reset} className="flex-1">Сбросить</Button><Button kind="primary" onClick={() => setOpen(false)} className="flex-1">Показать{total !== undefined && ` ${total}`}</Button></div>}>
-        {group("Статус", "status", STATES, true)}
-        <div className="border-b border-line pb-5"><Chip on={st.includes("all")} onClick={() => edit((p) => { const on = p.getAll("status").includes("all"); p.delete("status"); if (!on) p.set("status", "all"); })}>Показать все статусы</Chip></div>
+        {group("Статус", "status", STATES, true, <Chip on={st.includes("all")} onClick={() => edit((p) => { const on = p.getAll("status").includes("all"); p.delete("status"); if (!on) p.set("status", "all"); })}>Все</Chip>)}
         {group("Дата окончания", "ends", ENDS, false)}
         {group("Проверка", "verdict", Object.entries(VERDICT).map(([k, v]) => [k, v.label]), true)}
         {group("Число победителей", "winners", WINNERS, false)}
