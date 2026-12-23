@@ -1,0 +1,34 @@
+{
+  "telegram": [
+    "rozygryshi_zvyozd", "giveawayscryptobot", "podarokdurova", "mrgriboss", "zackerman", "borov_club", "robingoodshop_com",
+    "perekrestok_store", "piterach", "disc999", "aimarketcap_ru", "balencinsk", "dreemworks_event", "irlshiza", "pisattri",
+    "mribrahim_c", "editshiffak", "shizofriniya_official", "shopredstars", "xdxdddddd228", "ivorygift", "st_alikovo",
+    "freestars", "getgems", "getgemsrus", "rozigrashi", "trendwatching24", "wylsared", "ggstandof", "giftmishka",
+    "nft_gift_hub", "vsetgpremium", "pavelsnftvault", "chainersnft", "giveaways", "star_giveaway", "nft_gift_giveaway",
+    "kinomax_cinema", "pixelmarket_fam", "starsgram_official", "nftrafflex", "thesyndicateupdates", "starspodarki",
+    "giftnews", "plushpepe", "airdrop", "blumcrypto", "dogs_community", "notcoin", "toncoin", "nft_gift_hub",
+    "giveaway_checks2", "nftbattle0", "freebinanceboxes", "gameetokennews", "tonkeeper_news", "contest", "brat1shkaso2",
+    "guidesgame", "giftmdrop", "nftgift11", "steam_giveaway", "stars_frea", "alishkaauctions", "sharks_nft"
+  ],
+  "feeds": [
+    {"kind": "gamerpower", "handle": "all", "title": "GamerPower: раздачи игр", "url": "https://www.gamerpower.com/"},
+    {"kind": "mastodon", "handle": "giveaway", "title": "Mastodon #giveaway", "url": "https://mastodon.social/tags/giveaway"},
+    {"kind": "mastodon", "handle": "giveaways", "title": "Mastodon #giveaways", "url": "https://mastodon.social/tags/giveaways"},
+    {"kind": "mastodon", "handle": "розыгрыш", "title": "Mastodon #розыгрыш", "url": "https://mastodon.social/tags/розыгрыш"},
+    {"kind": "lemmy", "handle": "giveaway", "title": "Lemmy: giveaway", "url": "https://lemmy.world/search?q=giveaway"},
+    {"kind": "rss", "handle": "www.sweetiessweeps.com/feed/", "title": "Sweeties Sweeps", "url": "https://www.sweetiessweeps.com/"},
+    {"kind": "reddit", "handle": "giveaways", "title": "Reddit r/giveaways", "url": "https://www.reddit.com/r/giveaways/"},
+    {"kind": "reddit", "handle": "RandomActsOfGaming", "title": "Reddit r/RandomActsOfGaming", "url": "https://www.reddit.com/r/RandomActsOfGaming/"},
+    {"kind": "youtube", "handle": "telegram stars giveaway", "title": "YouTube: Telegram Stars", "url": "https://www.youtube.com/"},
+    {"kind": "youtube", "handle": "розыгрыш telegram stars", "title": "YouTube: розыгрыш Stars", "url": "https://www.youtube.com/"},
+    {"kind": "tiktok", "handle": "telegram stars giveaway", "title": "TikTok: Telegram Stars", "url": "https://www.tiktok.com/"},
+    {"kind": "tiktok", "handle": "розыгрыш звезд телеграм", "title": "TikTok: розыгрыш звёзд", "url": "https://www.tiktok.com/"}
+  ],
+  "queries": [
+    {"text": "розыгрыш звёзд", "lang": "ru"}, {"text": "розыгрыш telegram stars", "lang": "ru"}, {"text": "раздача звёзд", "lang": "ru"},
+    {"text": "розыгрыш подарков", "lang": "ru"}, {"text": "розыгрыш NFT", "lang": "ru"}, {"text": "бесплатные telegram gifts", "lang": "ru"},
+    {"text": "розіграш зірок", "lang": "uk"}, {"text": "розіграш подарунків", "lang": "uk"},
+    {"text": "giveaway stars", "lang": "en"}, {"text": "free telegram stars", "lang": "en"}, {"text": "nft giveaway", "lang": "en"},
+    {"text": "telegram gift giveaway", "lang": "en"}, {"text": "win telegram gifts", "lang": "en"}, {"text": "nft telegram contest", "lang": "en"}
+  ]
+}
