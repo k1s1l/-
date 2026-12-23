@@ -3,6 +3,8 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from .text import strip_footer
+
 VERDICTS = {
     "verified": "Проверенный источник",
     "insufficient": "Недостаточно информации",
@@ -33,8 +35,11 @@ _NEG = re.compile(r"(?i)(?:\bне |никогда|никому|без |ніко�
 
 def find_flags(text: str, urls: list[str]) -> list[dict]:
     flags = []
-    hay = text + "\n" + "\n".join(urls)
+    # требования ищем в самом тексте: рекламный подвал канала и метки в ссылках к конкурсу не относятся
+    body = re.sub(r"https?://\S+", " ", strip_footer(text))
+    links = text + "\n" + "\n".join(urls)
     for code, sev, label, rx in RULES:
+        hay = links if code in ("lookalike", "shortener") else body
         for m in rx.finditer(hay):
             before = hay[max(0, m.start() - 45) : m.start()]
             if sev in ("critical", "high", "medium") and _NEG.search(before):

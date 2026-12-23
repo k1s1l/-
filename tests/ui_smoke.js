@@ -44,7 +44,7 @@ async function login(page) {
   await p.getByLabel('Сортировка').selectOption('ending'); await p.waitForURL(/sort=ending/); ok('сортировка', true);
 
   const card = p.locator('article').first(); await card.getByRole('button', { name: /избранн/i }).click();
-  await nav('Избранное'); await p.locator('article').first().waitFor(); ok('избранное сохраняет', (await p.locator('article').count()) >= 1);
+  await nav('Избранное'); await p.waitForURL(/favorites/); await p.locator('h1', { hasText: 'Избранное' }).waitFor(); await p.locator('article').first().waitFor(); ok('избранное сохраняет', (await p.locator('article').count()) >= 1);
   await p.getByRole('link', { name: 'Подробнее' }).first().click();
   const href = await p.getByTestId('original').first().getAttribute('href'); ok('ссылка на оригинал', /^https:\/\//.test(href), href);
   await p.getByRole('button', { name: /избранн/i }).first().click(); await p.waitForTimeout(400);

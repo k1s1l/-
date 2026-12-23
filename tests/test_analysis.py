@@ -145,3 +145,10 @@ def test_footer_and_tickers_are_not_prizes():
     t = "Розыгрыш 50 USDT\n10 победителей разделят приз\nПодпишитесь на каналы и нажмите «Принять участие»\nКупить Stars без KYC\n--------------------\nstars GiveAway RandomGames"
     assert run(t).prize_text == "$50"
     assert run("РОЗЫГРЫШ 5 GRAM\n2 NFT и 5 $GRAM\nПодпишись на @some_channel. Участие бесплатное.\nИтоги: 24 декабря в 11:10 МСК.").prize_text == "NFT × 2 + 5 GRAM"
+
+
+def test_ads_in_links_and_footer_are_not_flags():
+    t = "Розыгрыш 50 USDT, подпишитесь на каналы и нажмите «Принять участие», итоги завтра\n--------------------\nКазино Мемы Фьючерсы"
+    assert not find_flags(t, ["https://t.me/trade?adSegmentCode=freespininlineshare4"])
+    assert {f["code"] for f in find_flags("Розыгрыш PS5! Внесите депозит от 2 000 рублей и получите билет", [])} >= {"transfer", "deposit"}
+    assert find_flags("Розыгрыш", ["https://telegram-gift.example.com/x"])[0]["code"] == "lookalike"
