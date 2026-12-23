@@ -24,7 +24,6 @@ class Settings(BaseSettings):
     user_agent: str = "Mozilla/5.0 (compatible; GiveawayHunter/1.0)"
 
     telegram_bot_token: str = ""
-    telegram_bot_username: str = ""
     telegram_api_base: str = ""  # свой Bot API сервер или локальный эмулятор
     public_url: str = ""
 

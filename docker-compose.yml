@@ -1,0 +1,74 @@
+# docker compose up -d --build                    — сайт на http://127.0.0.1:8000
+# docker compose --profile bot up -d              — плюс Telegram-бот (нужен TELEGRAM_BOT_TOKEN)
+# docker compose --profile bot --profile https up — плюс HTTPS на домене DOMAIN
+name: giveaway-hunter
+
+x-app: &app
+  build: .
+  image: giveaway-hunter:latest
+  restart: unless-stopped
+  env_file: .env
+  environment: &env
+    APP_ENV: production
+    DATABASE_URL: postgresql+psycopg://hunter:${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}@db:5432/hunter
+    DATA_DIR: /app/data
+    ADMIN_TOKEN: ${ADMIN_TOKEN:?Задайте ADMIN_TOKEN в .env}
+    RUN_WORKER: "false"
+  volumes: [app-data:/app/data]
+  logging: &logs
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hunter
+      POSTGRES_DB: hunter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+    volumes: [db-data:/var/lib/postgresql/data]
+    logging: *logs
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U hunter -d hunter]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    environment:
+      <<: *env
+      FORWARDED_ALLOW_IPS: "*" # порт открыт только на 127.0.0.1, снаружи заходят через прокси
+    ports: ["127.0.0.1:${PORT:-8000}:8000"]
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: [python, -m, backend.app.worker]
+    depends_on: { api: { condition: service_healthy } }
+
+  bot:
+    <<: *app
+    profiles: [bot]
+    command: [python, -m, bot.main]
+    depends_on: { api: { condition: service_healthy } }
+
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to api:8000
+    ports: ["80:80", "443:443"]
+    volumes: [caddy-data:/data]
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  app-data:
+  db-data:
+  caddy-data:

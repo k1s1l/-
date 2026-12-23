@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError, Tel
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 from sqlalchemy import select
 
+from backend.app.config import get_settings
 from backend.app.db import session_scope
 from backend.app.models import BotChat, Delivery, Favorite, Notification, Setting, utcnow
 from backend.app.services import messages
@@ -31,7 +32,7 @@ def collect() -> list[tuple[int, int, str, str]]:
             n_chat = 0
             for n in s.scalars(q):
                 if messages.wants(c.events, n.event, n.giveaway_id in favs):
-                    out.append((n.id, c.chat_id, messages.render(n), n.giveaway.url))
+                    out.append((n.id, c.chat_id, messages.render(n), n.giveaway.url, n.giveaway_id))
                     n_chat += 1
                     if n_chat >= PER_TICK:
                         break
@@ -50,9 +51,12 @@ def _disable(chat: int) -> None:
 
 
 async def deliver(bot: Bot) -> int:
-    sent = 0
-    for nid, chat, text, url in await asyncio.to_thread(collect):
-        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть оригинал", url=url)]])
+    sent, site = 0, get_settings().public_url.rstrip("/")
+    for nid, chat, text, url, gid in await asyncio.to_thread(collect):
+        row = [InlineKeyboardButton(text="Открыть оригинал", url=url)]
+        if site.startswith("https://"):  # адреса localhost Telegram в кнопках не принимает
+            row.append(InlineKeyboardButton(text="Подробнее", url=f"{site}/giveaways/{gid}"))
+        kb = InlineKeyboardMarkup(inline_keyboard=[row])
         try:
             await bot.send_message(chat, text, parse_mode="HTML", reply_markup=kb, link_preview_options=LinkPreviewOptions(is_disabled=True))
         except TelegramRetryAfter as e:

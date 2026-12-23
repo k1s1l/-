@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass, field
 
-from .text import EMOJI, clean_line
+from .text import EMOJI, clean_line, strip_footer
 
 TYPES = ("stars", "gifts", "nft", "ton", "money", "premium", "other")
 NUM = r"(?<![\d.,#+])(?P<n>\d{1,3}(?:[ .,]\d{3})+(?:,\d\d)?(?!\d)|\d+(?:[.,]\d{1,2})?)[^\S\n]?(?:(?P<k>к|k|тыс\.?|тысяч\w*|млн|миллион\w*|мільйон\w*|million)(?![а-яёa-z]))?"
@@ -14,7 +14,7 @@ STARS_ANY = re.compile(
     r"(?i)telegram stars|(?:тг|tg|телеграм\w*)[\s-]*(?:stars|зв[её]зд|зірок|зірк)|(?:розыгрыш|раздач|разыгр|розіграш|роздач|конкурс)\w*\s+(?:на\s+)?(?:зв[её]зд|зір)|stars giveaway|giveaway stars|free stars|на зв[её]зды"
 )
 MONEY = [
-    ("USD", re.compile(rf"(?i)\$\s?{NUM}|{NUM.replace('?P<n>', '?P<n2>').replace('?P<k>', '?P<k2>')}{S}(?:\$|💲|usdt\b|usdc\b|usd\b|долл\w*|доларів|баксов)")),
+    ("USD", re.compile(rf"(?i)\$\s?{NUM}|{NUM.replace('?P<n>', '?P<n2>').replace('?P<k>', '?P<k2>')}{S}(?:\$(?![A-Za-z])|💲|usdt\b|usdc\b|usd\b|долл\w*|доларів|баксов)")),
     ("RUB", re.compile(rf"(?i){NUM}{S}(?:₽|руб\w*|р\.(?!\w)|р\b|rub\b)")),
     ("UAH", re.compile(rf"(?i){NUM}{S}(?:₴|грн\b|гривень|гривен|uah\b)")),
     ("EUR", re.compile(rf"(?i)€\s?{NUM}|{NUM.replace('?P<n>', '?P<n2>').replace('?P<k>', '?P<k2>')}{S}(?:€|евро\b|євро\b|eur\b)")),
@@ -28,7 +28,7 @@ NFT_ITEM = re.compile(r"(?:[A-Z][A-Za-z'’]*(?:-[A-Z][a-z]+)?(?:[ -][A-Z][A-Za-
 NFT_N = re.compile(r"(?i)(?<![\d#])(\d{1,5})\s*(?:x\s*)?(?:nft|нфт)|(?:nft|нфт)\s*[x×х]\s*(\d{1,4})")
 GIFTS = re.compile(r"(?i)telegram gifts?|(?:тг|tg|телеграм\w*)[\s-]*(?:подар|гифт|gift)|\bгифт\w*|\bмиш(?:ка|ки|ку|ек)\b|подар\w* (?:в )?(?:телеграм|telegram)|подарунк\w* (?:в )?telegram|collectible gift")
 GIFT_N = re.compile(r"(?i)(?<![\d#])(?<!\d )([1-9]\d{0,4})\s*(?:(?:telegram|тг|tg|крутых|классных|любых|редких)\s)?(?:подарк\w*|подарунк\w*|гифт\w*|gifts?\b|миш(?:ек|ки)|🎁|🧸)")
-PREMIUM = re.compile(r"(?i)(?:telegram|тг|tg|телеграм\w*)[\s-]*(?:premium|премиум|преміум|прем\b)|подписк\w+ premium|\bpremium на \d")
+PREMIUM = re.compile(r"(?i)(?:telegram|тг|tg|телеграм\w*)[\s-]*(?:premium|премиум|преміум|прем\b)|(?:premium|премиум\w*|преміум) (?:в )?(?:telegram|телеграм)|подписк\w+ premium|\bpremium на \d")
 PREMIUM_N = re.compile(r"(?i)(?<!\d)(\d{1,4})[\s-]*(?:[xх×]\s*)?(?:[xх×]\s*)?(?:подписк\w*\s*)?(?:telegram|тг|tg)?\s*(?:premium|премиум)")
 ITEMS = re.compile(
     r"(?i)\b(?:iphone(?: \d+)?(?: (?:pro max|pro|duo|air|plus))*|airpods(?: (?:pro|max))?(?: \d)?|macbook(?: (?:air|pro))?|ipad|apple watch|айфон\w*|"
@@ -37,14 +37,14 @@ ITEMS = re.compile(
     r"автомобил\w*|квартир\w*|ноутбук\w*|смартфон\w*|наушник\w*|навушник\w*|приставк\w*|колонк\w*|мерч\w*|футболк\w*|книг\w*|книж\w*|"
     r"vip-билет\w*|билет\w* (?:на|в) (?!розыгр|участ)\w+|дрон\w*|e-?books?|books?|hoodies?|t-shirts?|game keys?|headphones?|keyboards?|mouse|gpu|rtx ?\d+|monitor|controller)\b"
 )
-_NOT_PRIZE = re.compile(r"(?i)(?:\bза(?: кажд\w+)?|\bот|\bвід|покупк\w*(?: от)?|цена:?|стоимост\w*|стоит|сумм\w* от|деп\w*|\bfrom|\bfor every|every|\bper|spend|заказ\w* от)\s*[$€]?$")
+_NOT_PRIZE = re.compile(r"(?i)(?:\bза(?: кажд\w+)?|\bот|\bвід|покупк\w*(?: от)?|цена:?|достиг\w*(?: уже)?|флор\w*|стоимост\w*|стоит|сумм\w* от|деп\w*|\bfrom|\bfor every|every|\bper|spend|заказ\w* от)\s*[$€]?$")
 CONDITION = re.compile(
     r"(?i)подпи[сш]|підпи[сш]|репост|переслать|перешл|поделит|реакц|реакт|\bлайк|вподоб|коммент|комент|пригласи|приглаша|запроси|нажать|нажми|жми|натисн|"
     r"буст|забуст|голосу|голос за|запусти|зарегистр|зареєстр|отправ\w* пост|напи(?:сать|ши)|не отпис|остав(?:ить|ь|ьте)|отмет(?:ить|ь|ьте)|"
     r"\bsubscribe|\bfollow\b|\bjoin\b|retweet|repost|\bshare\b|\blike\b|\bcomment|\binvite|\btag (?:a|your|\d|two|three)|sign ?up|register|\bboost\b|\bstart the bot|"
-    r"быть подписчик|бути підпис|купи(?:ть|те)?\b|пополн|депозит|deposit|выполн\w+ задани|\bupvote"
+    r"быть подписчик|в профил[еі]\b|уровень telegram|бути підпис|купи(?:ть|те)?\b|пополн|депозит|deposit|выполн\w+ задани|\bupvote"
 )
-DATE_LIKE = re.compile(r"(?i)\d\s*(?:янв|фев|мар|апр|мая|июн|июл|авг|сент|окт|нояб|дек|груд|січ|jan|dec|час|мин)|\d{1,2}[.:]\d\d|\b20\d\d\b")
+DATE_LIKE = re.compile(r"(?i)\d\s*(?:янв|фев|мар|апр|мая|июн|июл|авг|сент|окт|нояб|дек|груд|січ|jan|dec|час|мин|сут|дн[яей]|недел)|\d{1,2}[.:]\d\d|\b20\d\d\b")
 _PLACE = re.compile(r"(?i)^\W*(?P<a>\d{1,4})(?:\s*[-–—]\s*(?P<b>\d{1,5}))?\s*[-–]?\s*(?:\)|\.|(?:е |ое |е)?мест[оа]?\b|місц[ея]|st\b|nd\b|rd\b|th\b|place)(?:\s*(?P=a)?\s*(?:мест[оа]|місц[ея]|place))?\s*[-–—:.]*\s*(?P<rest>.*)$")
 
 WORDS = {
@@ -125,7 +125,8 @@ def find_winners(text: str, places: int = 0) -> int | None:
 
 
 def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
-    lines = [ln for ln in text.split("\n") if ln.strip()]
+    text = strip_footer(text)
+    lines = [ln for ln in text.split("\n") if ln.strip() and not re.match(r"(?i)\W*(?:купить|продать|обменять|buy|sell) ", ln)]
     # призы ищем вне строк с условиями: «подпишись на Karina NFT» — это не приз
     body = [ln for ln in lines if not CONDITION.search(ln) or re.search(r"(?i)розыгрыш|разыгр|розігр|giveaway|\bwin\b|приз", ln)]
     btxt = "\n".join(body)
@@ -147,7 +148,7 @@ def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
     in_places = {r for _, r in place_lines}
     free = [ln for ln in body if not any(r in ln for r in in_places)]
     winners = find_winners(text, top if len(place_lines) >= 2 else 0)
-    each = bool(re.search(r"(?i)[x×х]\s*\d+ победител|\bпо \d|кажд(?:ый|ому|ому из)|кожн(?:ий|ому)|\beach\b", btxt))
+    each = bool(re.search(r"(?i)[x×х]\s*\d+ победител|\bпо \$?\d|каждому (?:из )?победител|каждый победител|кожному переможц|\beach\b", btxt))
 
     def total(rx: re.Pattern) -> float | None:
         placed = sum(n * max(v) for n, r in place_lines if (v := _amounts(rx, r)))
@@ -156,9 +157,10 @@ def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
             return max([placed, *loose]) if len(loose) == 1 else placed
         if not loose:
             return None
+        same = len(set(loose)) == 1  # «100 GRAM: 50 победителей по 2» — итог уже назван, умножать нельзя
         if head := [v for ln in free[:2] for v in _amounts(rx, ln)]:
             loose = head  # сумма из заголовка важнее упомянутых ниже
-        return max(loose) * winners if each and winners and len(set(loose)) == 1 else max(loose)
+        return max(loose) * winners if each and winners and same else max(loose)
 
     info = PrizeInfo(winners=winners)
     add = info.prizes.append
@@ -181,7 +183,8 @@ def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
     if ton:
         coin = "GRAM" if re.search(r"(?i)\d\s*gram", btxt) else "TON"  # новое имя Toncoin
         add(Prize("ton", f"{fmt(ton)} {coin}", ton, "TON"))
-    for cur, rx in MONEY:
+    in_game = re.search(r"(?i)виртуальн\w+ валют|игров\w+ валют|in-game (?:currency|money)", btxt)
+    for cur, rx in MONEY if not in_game else []:
         if v := total(rx):
             sign = {"USD": "${}", "RUB": "{} ₽", "UAH": "{} ₴", "EUR": "€{}", "TRY": "{} ₺"}.get(cur, "{} " + cur)
             add(Prize("money", sign.format(fmt(v)), v, cur))
@@ -196,14 +199,15 @@ def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
     elif GIFTS.search(btxt) and not any(p.type == "nft" for p in info.prizes):
         add(Prize("gifts", "Telegram-подарок"))
 
-    goods = list({re.sub(r"\W", "", m[0].lower())[: 4 if re.match("[а-я]", m[0].lower()) else 30]: re.sub(r"\s+", " ", m[0]).strip() for m in ITEMS.finditer(btxt)}.values())
+    label = lambda x: "билеты" if x.lower().startswith("билет") else re.sub(r"\s+", " ", x).strip()  # noqa: E731
+    goods = list({re.sub(r"\W", "", m[0].lower())[: 4 if re.match("[а-я]", m[0].lower()) else 30]: label(m[0]) for m in ITEMS.finditer(btxt)}.values())
     if goods:
         add(Prize("other", ", ".join(goods[:3])))
     if not info.prizes:
-        named = [clean_line(r)[:60] for _, r in place_lines[:3] if len(clean_line(r)) > 3 and not re.search(r"@|t\.me|жетон|https?:|^\w+_\w+$", r)]
+        named = [clean_line(r)[:60] for _, r in place_lines[:3] if len(clean_line(r)) > 3 and not re.search(r"@|t\.me|жетон|https?:|призов\w* мест|^\w+_\w+$", r)]
         for m in [] if named else re.finditer(r"(?i)(?:разыгрыва\w+|разыграем|розігру\w+|розыгрыш|розіграш|win|giving away)\s+(?:for you\s+)?(?P<x>[^.!?\n]{4,80})", btxt):
-            x = clean_line(EMOJI.sub(" ", m["x"]))
-            if re.search(r"\d", x) and len(x) > 5 and not DATE_LIKE.search(x):
+            x = clean_line(EMOJI.sub(" ", m["x"])).rstrip(" :;,—-")
+            if re.search(r"\d", x) and len(x) > 5 and not DATE_LIKE.search(x) and not re.search(r"(?i)призов\w* мест", x):
                 named = [x]
                 break
         if named:

@@ -54,11 +54,11 @@ export function Filters({ lockPrize, total }: { lockPrize?: boolean; total?: num
   return (
     <div className="mb-6 flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        <label className="flex min-h-11 min-w-0 flex-[1_1_220px] items-center gap-2.5 rounded-xl border border-line bg-panel px-3.5 focus-within:border-violet">
+        <label className="flex min-h-11 min-w-0 flex-[1_1_100%] sm:flex-[1_1_220px] items-center gap-2.5 rounded-xl border border-line bg-panel px-3.5 focus-within:border-violet">
           <Search size={18} className="shrink-0 text-mute" aria-hidden /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={120} placeholder="Приз, канал, слово из условий" aria-label="Поиск по конкурсам" className="w-full min-w-0 bg-transparent outline-none placeholder:text-mute" />
         </label>
         <select aria-label="Сортировка" value={sp.get("sort") ?? "newest"} onChange={(e) => edit((p) => (e.target.value === "newest" ? p.delete("sort") : p.set("sort", e.target.value)))} className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 sm:flex-none">{Object.entries(SORT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <Button onClick={() => setOpen(true)} data-testid="filters"><SlidersHorizontal size={18} />Фильтры{chips.length > 0 && <span className="num grid size-5 place-items-center rounded-full bg-violet text-xs font-semibold text-black">{chips.length}</span>}</Button>
+        <Button onClick={() => setOpen(true)} data-testid="filters" className="shrink-0"><SlidersHorizontal size={18} />Фильтры{chips.length > 0 && <span className="num grid size-5 place-items-center rounded-full bg-violet text-xs font-semibold text-black">{chips.length}</span>}</Button>
       </div>
       {!lockPrize && <div className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">{Object.entries(PRIZE).map(([k, { label, icon: I, tint }]) => <Chip key={k} on={sp.getAll("prize").includes(k)} onClick={() => toggle("prize", k)}><I size={16} style={{ color: tint }} aria-hidden />{label}</Chip>)}</div>}
       {chips.length > 0 && <div className="flex flex-wrap items-center gap-2">{chips.map(([k, v, l]) => <button key={k + v} type="button" onClick={() => toggle(k, v)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-raised px-3 text-sm text-soft hover:text-ink">{l}<X size={14} aria-label="Убрать фильтр" /></button>)}<button type="button" onClick={reset} className="min-h-9 px-2 text-sm text-violet-ink hover:underline">Сбросить всё</button></div>}

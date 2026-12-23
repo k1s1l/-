@@ -33,24 +33,24 @@ export default function Home() {
   ];
   return (
     <>
-      <section className="grid overflow-hidden rounded-3xl border border-line bg-panel lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="flex flex-col justify-between gap-8 bg-violet p-6 text-[#0d0a1c] sm:p-8">
+      <section className="grid grid-cols-1 overflow-hidden rounded-3xl border border-line bg-panel lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="flex min-w-0 flex-col justify-between gap-8 bg-violet p-6 text-[#0d0a1c] sm:p-8">
           <div>
             <h1 className="text-lg font-semibold">Сейчас можно участвовать</h1>
-            <Link to="/giveaways" className="num mt-1 block w-fit text-[88px] leading-none font-bold tracking-[-0.05em] sm:text-[120px]" data-testid="active">{d ? n(d.active) : "—"}</Link>
+            <Link to="/giveaways" className="mt-1 block w-fit text-[88px] leading-none font-bold tracking-[-0.05em] sm:text-[120px]" data-testid="active">{d ? n(d.active) : "—"}</Link>
             <p className="mt-3 max-w-[34ch] text-[15px] leading-relaxed font-medium">{d ? `${plural(d.active, "Публичный конкурс", "Публичных конкурса", "Публичных конкурсов")} из ${n(d.sources_total)} ${plural(d.sources_total, "источника", "источников", "источников")}. Опасных найдено: ${n(d.dangerous)}, они отмечены отдельно.` : "Загружаем базу…"}</p>
           </div>
           <div>
             <button type="button" onClick={() => start.mutate()} disabled={start.isPending} className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-[#0d0a1c] px-5 text-base font-medium text-white transition hover:bg-black active:scale-[.98] sm:w-auto"><Radar size={20} className={busy ? "animate-spin [animation-duration:3s]" : ""} />Искать сейчас</button>
             <div className="mt-4 min-h-[42px] text-sm font-medium" aria-live="polite">
-              {busy ? <><div className="h-1.5 overflow-hidden rounded-full bg-[#0d0a1c]/20"><div className="h-full rounded-full bg-[#0d0a1c] transition-[width] duration-700" style={{ width: `${since ? Math.max(3, ((all - left) / Math.max(1, all)) * 100) : 100}%` }} /></div><p className="num mt-2 truncate">Осталось задач: {left}{since && `, найдено: ${c?.found ?? 0}`}{c?.now[0] && ` · ${c.now[0]}`}</p></>
+              {busy ? <>{since && <div className="h-1.5 overflow-hidden rounded-full bg-[#0d0a1c]/20"><div className="h-full rounded-full bg-[#0d0a1c] transition-[width] duration-700" style={{ width: `${Math.max(3, ((all - left) / Math.max(1, all)) * 100)}%` }} /></div>}<p className="num mt-2 truncate">Осталось задач: {left}{since && `, найдено: ${c?.found ?? 0}`}{c?.now[0] && ` · ${c.now[0]}`}</p></>
                 : <p>{since && c ? `Поиск завершён, новых конкурсов: ${c.found}` : `Последний скан: ${ago(c?.last_scan_at ?? null)}. Дальше поиск идёт сам.`}</p>}
             </div>
           </div>
         </div>
         {s.error && !d ? <div className="p-6"><Failed error={s.error} retry={() => s.refetch()} /></div> :
           <dl className="grid grid-cols-2 gap-px bg-line">
-            {rows.map(([l, v, to], i) => <Link key={l} to={to} className={`flex flex-col justify-between gap-3 bg-panel p-4 transition hover:bg-raised sm:px-6 sm:py-5 ${i === 0 ? "col-span-2" : ""}`}><dt className="text-sm text-soft">{l}</dt><dd className={`num leading-none font-semibold tracking-tight ${i === 0 ? "text-5xl" : "text-3xl"}`}>{v === undefined ? "—" : n(v)}</dd></Link>)}
+            {rows.map(([l, v, to], i) => <Link key={l} to={to} className={`flex flex-col justify-between gap-3 bg-panel p-4 transition hover:bg-raised sm:px-6 sm:py-5 ${i === 0 ? "col-span-2" : ""}`}><dt className="text-sm text-soft">{l}</dt><dd className={`leading-none font-semibold tracking-tight ${i === 0 ? "text-5xl" : "text-3xl"}`}>{v === undefined ? "—" : n(v)}</dd></Link>)}
           </dl>}
       </section>
       <Shelf title="Скоро закончатся" to="/giveaways?sort=ending" query="sort=ending&status=active&per_page=4&demo=false&ends_known=true" empty="У активных конкурсов сейчас нет близких сроков." />

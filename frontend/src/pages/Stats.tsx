@@ -16,7 +16,7 @@ export default function Stats() {
     <>
       <Title sub="Только реальные публикации: DEMO-записи в расчёт не входят." right={<div className="flex gap-2">{[14, 30, 60].map((x) => <Chip key={x} on={days === x} onClick={() => set(x)}>{x} дней</Chip>)}</div>}>Статистика</Title>
       <div className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
-        {[["Всего в базе", d.total], ["Идут сейчас", d.active], ["Завершены", d.ended], ["С подтверждёнными итогами", d.results]].map(([l, v]) => <div key={l} className="bg-panel p-5"><p className="text-sm text-soft">{l}</p><p className="num mt-2 text-3xl font-semibold tracking-tight">{n(v as number)}</p></div>)}
+        {[["Всего в базе", d.total], ["Идут сейчас", d.active], ["Завершены", d.ended], ["С подтверждёнными итогами", d.results]].map(([l, v]) => <div key={l} className="bg-panel p-5"><p className="text-sm text-soft">{l}</p><p className="mt-2 text-3xl font-semibold tracking-tight">{n(v as number)}</p></div>)}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Найдено по дням публикации" note={`${n(sum("published"))} за ${days} дней`}><Columns data={d.per_day.map((x) => ({ date: x.date, value: x.published }))} color={V} unit="конкурсов" /></Panel>

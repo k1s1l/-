@@ -78,7 +78,8 @@ def set_status(s: Session, g: Giveaway, status: str, *, at: datetime | None = No
         g.ended_at = min(g.ends_at, utcnow()) if g.ends_at else at or utcnow()
     if status == "results":
         g.results_url, g.results_at = url or g.url, at or utcnow()
-        notify(s, g, "results")
+        if g.results_at > utcnow() - timedelta(days=2):  # при первом чтении канала старые итоги — не новость
+            notify(s, g, "results")
 
 
 @lru_cache(maxsize=4000)

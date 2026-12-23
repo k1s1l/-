@@ -2,12 +2,13 @@
 import re
 
 from .prizes import CONDITION
+from .text import strip_footer
 
 CONTEST = re.compile(r"(?i)розыгрыш|разыгр|розіграш|розігр|конкурс|giveaway|раздач|раздаё|раздае|роздач|raffle|sweepstake|лотере|give ?away|giving away|розыгр")
 WIN = re.compile(r"(?i)\bвыигра|виграй|\bwin\b|чек на \d+")
 CTA = re.compile(
     r"(?i)услови\w* (?:участи|розыгр|конкурс)|условия:|умови|как участвовать|чтобы (?:принять )?участ|для участи|принять участие|участвуй|участвовать|"
-    r"щоб взяти участь|як взяти участь|how to (?:enter|join|participate|win)|to enter|enter (?:here|now|to win)|to participate|join the giveaway|участвую"
+    r"щоб взяти участь|як взяти участь|how to (?:enter|join|participate|win)|to enter|enter (?:here|now|to win)|to participate|join the giveaway|присоединяйся к|приєднуйся"
 )
 END = re.compile(r"(?i)итоги|результат\w* |призовых мест|победител\w* (?:выбер|объяв|определ|будет|будут)|осталось:|участников:|\d+ победител|среди (?:зрителей|подписчиков)|підсумки|winners? will|\bends?\b|deadline|переможц\w* (?:обер|визнач)")
 RESULTS = re.compile(
@@ -26,10 +27,7 @@ NEGATED = re.compile(r"(?i)(?:это )?не (?:является )?(?:розыг�
 def classify(text: str, buttons: list[str] | None = None) -> str | None:
     """giveaway | results | payout | None"""
     buttons = buttons or []
-    # подвал канала («Раздачи · Купить подарки · Чат») есть под каждой новостью и ничего не значит
-    head = re.split(r"\n\W*[➖—_=–▬━-]{4,}[^\w\n]*\n", text, maxsplit=1)[0]
-    if len(head) >= 60:
-        text = head
+    text = strip_footer(text)
     first = CONTEST.search(text)
     if first and first.start() > 350 and first.start() > len(text) * 0.5:
         return None  # розыгрыш упомянут вскользь в конце другой новости
@@ -44,7 +42,7 @@ def classify(text: str, buttons: list[str] | None = None) -> str | None:
     has_body = contest and (cta or conds >= 1) and len(text) > 70
     if results and not (has_body and points >= 5 and conds):
         return "results"
-    if PAYOUT.search(text) and conds < 2 and not cta:
+    if (paid := PAYOUT.search(text)) and conds < 2 and (not cta or paid.start() < 60):
         return "payout"
     if REMINDER.search(text) and conds < 2:
         return None

@@ -262,7 +262,7 @@ def bot_status(db: DB):
     alive = bool(beat and datetime.fromisoformat(beat.value["at"]) > utcnow() - timedelta(minutes=2))
     chats = db.scalars(select(BotChat).order_by(BotChat.linked_at)).all()
     return {
-        "configured": bool(s.telegram_bot_token), "alive": alive, "username": (beat.value.get("username") if beat else "") or s.telegram_bot_username,
+        "configured": bool(s.telegram_bot_token), "alive": alive, "username": (beat.value.get("username") if beat else ""),
         "emulator": bool(s.telegram_api_base), "events": messages.EVENTS,
         "chats": [{"chat_id": str(c.chat_id), "enabled": c.enabled, "events": {**messages.DEFAULT_EVENTS, **c.events}, "linked_at": c.linked_at} for c in chats],
         "sent_24h": db.scalar(select(func.count()).select_from(Delivery).where(Delivery.status == "sent", Delivery.at > utcnow() - timedelta(hours=24))) or 0,

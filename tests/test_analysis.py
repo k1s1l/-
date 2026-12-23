@@ -117,3 +117,31 @@ def test_winner_names_are_removed_and_counters_ignored():
     base = "Розыгрыш 50 звёзд\nУсловия: подписка\nУчастников: "
     assert text_hash(base + "21") == text_hash(base + "9000")
     assert text_hash(base + "21") != text_hash(base.replace("50", "70") + "21")
+
+
+# регрессии, найденные на живых публикациях
+def test_named_total_is_not_multiplied():
+    assert run("РОЗЫГРЫШ 100 GRAM\n50 победителей по 2 GRAM\nУчастие бесплатное.\nПодпишись на @some_channel.\nИтоги: 29 декабря в 17:43 МСК.").prize_text == "100 GRAM"
+    assert run("LET'S END WITH A 500 USDT GIVEAWAY!\nREWARDS: 10 winners will get 50 USDT each!\nJoin our event on X!\nDeadline: December 24").prize_text == "$500"
+
+
+def test_winner_review_is_payout():
+    t = "Победитель, выигравший iPhone Duo в совместном с каналами розыгрыше, уже вовсю пользуется им:\nОгромное спасибо, в конкурсах участвую не первый раз, но выиграл впервые"
+    assert run(t).kind == "payout"
+
+
+def test_duration_is_not_a_prize():
+    a = run("БОЛЬШОЙ РОЗЫГРЫШ ПОДАРКОВ!\nУчаствовать сможет каждый, подпишись на канал. Розыгрыш продлится всего 2 суток!")
+    assert a is None or "суток" not in (a.prize_text or "")
+
+
+def test_mentioning_seed_is_not_asking_for_it():
+    assert not find_flags("Хэллоуин в крипте: потерять сид-фразу; попасться на фейковый розыгрыш", [])
+    assert not find_flags("2x Boost: double your mining speed for just 0.25 USDT", [])
+    assert find_flags("Для получения приза введите seed-фразу кошелька", [])[0]["code"] == "seed"
+
+
+def test_footer_and_tickers_are_not_prizes():
+    t = "Розыгрыш 50 USDT\n10 победителей разделят приз\nПодпишитесь на каналы и нажмите «Принять участие»\nКупить Stars без KYC\n--------------------\nstars GiveAway RandomGames"
+    assert run(t).prize_text == "$50"
+    assert run("РОЗЫГРЫШ 5 GRAM\n2 NFT и 5 $GRAM\nПодпишись на @some_channel. Участие бесплатное.\nИтоги: 24 декабря в 11:10 МСК.").prize_text == "NFT × 2 + 5 GRAM"

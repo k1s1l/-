@@ -9,7 +9,7 @@ export function Columns({ data, color, unit }: { data: { date: string; value: nu
   return (
     <div>
       <div className="relative h-52 pl-9">
-        {ticks.map((t) => <div key={t} className="absolute right-0 left-9 border-t border-line" style={{ bottom: `${(t / top) * 100}%` }}><span className="num absolute right-full -translate-y-1/2 pr-2 text-xs text-mute">{n(t)}</span></div>)}
+        {ticks.map((t) => <div key={t} className="absolute right-0 left-9 border-t border-line" style={{ bottom: `${(t / top) * 100}%` }}><span className="num absolute right-full -translate-y-1/2 pr-2 text-xs whitespace-nowrap text-mute">{n(t)}</span></div>)}
         <div className="relative flex h-full items-end" onPointerLeave={() => set(null)}>
           {data.map((d, i) => (
             <div key={d.date} className="flex h-full flex-1 items-end justify-center" onPointerEnter={() => set(i)} onPointerDown={() => set(i)}>

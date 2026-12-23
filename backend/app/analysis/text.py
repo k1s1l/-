@@ -76,10 +76,16 @@ def clean_line(line: str) -> str:
     return re.sub(r"\s+", " ", s).strip(" \t-–—•・|")
 
 
+def strip_footer(text: str) -> str:
+    """Подвал канала («Раздачи · Купить звёзды · Чат») есть под каждой новостью и ничего не значит."""
+    head = re.split(r"\n\W*[➖—_=–▬━-]{4,}[^\w\n]*\n", text, maxsplit=1)[0]
+    return head if len(head) >= 60 else text
+
+
 def make_title(text: str) -> str:
     parts: list[str] = []
     for raw in text.split("\n"):
-        ln = re.sub(r"^\d{1,2}[).]\s*", "", clean_line(raw))
+        ln = re.sub(r"^(?:\d{1,2}[).]|при(?:з|зы|зовой фонд)\s*:|prizes?\s*:)\s*", "", clean_line(raw), flags=re.I)
         if len(re.findall(r"\w", ln)) < 3 or ln.startswith("http"):
             continue
         parts.append(ln)
