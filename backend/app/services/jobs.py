@@ -290,7 +290,11 @@ def expire_job() -> None:
 
 def _claim() -> tuple[int, str, dict] | None:
     with session_scope() as s:
-        cand = s.execute(select(Job.id, Job.kind, Job.payload).where(Job.status == "pending", Job.run_after <= utcnow()).order_by(Job.priority, Job.id).limit(1)).first()
+        ready = [Job.status == "pending", Job.run_after <= utcnow()]
+        # запрос обходит десятки каналов и длится минуты: половину потоков держим для лент и перепроверок
+        if s.scalar(select(func.count()).select_from(Job).where(Job.kind == "run_query", Job.status == "running")) >= max(1, get_settings().worker_threads // 2):
+            ready.append(Job.kind != "run_query")
+        cand = s.execute(select(Job.id, Job.kind, Job.payload).where(*ready).order_by(Job.priority, Job.id).limit(1)).first()
         if not cand:
             return None
         # условное обновление: задачу получит только один воркер, даже если процессов несколько

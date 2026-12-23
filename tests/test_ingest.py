@@ -124,3 +124,12 @@ def test_tick_and_expire_run(db):
     jobs.tick()
     jobs.expire_job()
     assert db.scalar(select(func.count()).select_from(Job)) >= 1
+
+
+def test_long_queries_leave_threads_for_feeds(db):
+    for i in range(4):
+        jobs.enqueue(db, "run_query", {"query_id": i}, key=f"q{i}", priority=1)
+    jobs.enqueue(db, "scan_source", {"source_id": 1}, key="s1", priority=9)
+    db.commit()
+    assert [jobs._claim()[1] for _ in range(3)] == ["run_query", "run_query", "scan_source"]
+    assert jobs._claim() is None
