@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import sys
+from html import escape
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -17,13 +18,14 @@ from backend.app.db import session_scope
 from backend.app.models import BotChat, Giveaway, GiveawayPrize, LinkCode, utcnow
 from backend.app.security import hash_code
 from backend.app.services import messages
+from backend.app.services import ready as R
 
 from . import service
 
 log = logging.getLogger("hunter.bot")
 router = Router()
 NO_LINK = "Этот бот личный. Чтобы получать уведомления, откройте Giveaway Hunter → «Уведомления» → «Привязать чат» и отправьте мне команду с кодом."
-HELP = "/stars — розыгрыши звёзд\n/nft — розыгрыши NFT\n/latest — новые конкурсы\n/ending — скоро закончатся\n/settings — категории уведомлений\n/stop — выключить уведомления"
+HELP = "/ready — готовы к участию, с шагами\n/stars — розыгрыши звёзд\n/nft — розыгрыши NFT\n/latest — новые конкурсы\n/ending — скоро закончатся\n/settings — категории уведомлений\n/stop — выключить уведомления"
 
 
 def linked(chat_id: int) -> bool:
@@ -54,6 +56,14 @@ def pick(prize: str | None, ending: bool = False) -> list[str]:
         return [messages.card(g) for g in s.scalars(q.limit(5))]
 
 
+def pick_ready() -> list[str]:
+    with session_scope() as s:
+        return [
+            messages.card(g) + "\n\n<b>Что сделать:</b>\n" + "\n".join(f"{i}. {escape(x['text'])}" for i, x in enumerate(R.steps(g)[:-1], 1))
+            for g in R.ready(s)[:5]
+        ]
+
+
 def keyboard(prefs: dict) -> InlineKeyboardMarkup:
     p = {**messages.DEFAULT_EVENTS, **prefs}
     rows = [[InlineKeyboardButton(text=("✅ " if p[k] else "▫️ ") + label, callback_data=f"t:{k}")] for k, label in messages.EVENTS.items()]
@@ -82,15 +92,16 @@ async def start(m: Message, command: CommandObject):
         await m.answer(HELP if await asyncio.to_thread(linked, m.chat.id) else NO_LINK)
 
 
-@router.message(Command("latest", "stars", "nft", "ending"))
+@router.message(Command("latest", "stars", "nft", "ending", "ready"))
 async def show(m: Message, command: CommandObject):
     if not await asyncio.to_thread(linked, m.chat.id):
         return await m.answer(NO_LINK)
     prize = command.command if command.command in ("stars", "nft") else None
-    cards = await asyncio.to_thread(pick, prize, command.command == "ending")
+    cards = await (asyncio.to_thread(pick_ready) if command.command == "ready" else asyncio.to_thread(pick, prize, command.command == "ending"))
     text = "\n\n———\n\n".join(cards) if cards else "Сейчас активных конкурсов такого типа нет."
-    if len(text) > 4000:
-        text = "\n\n———\n\n".join(cards[:3])
+    while len(text) > 4000 and len(cards) > 1:
+        cards.pop()
+        text = "\n\n———\n\n".join(cards)
     await m.answer(text, parse_mode="HTML", link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
@@ -151,7 +162,7 @@ async def run() -> None:
     dp.include_router(router)
     me = await bot.get_me()
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in (
-        ("stars", "Розыгрыши звёзд"), ("nft", "Розыгрыши NFT"), ("latest", "Новые конкурсы"), ("ending", "Скоро закончатся"), ("settings", "Уведомления"), ("stats", "Сколько в базе"), ("stop", "Выключить"))])
+        ("ready", "Готовы к участию"), ("stars", "Розыгрыши звёзд"), ("nft", "Розыгрыши NFT"), ("latest", "Новые конкурсы"), ("ending", "Скоро закончатся"), ("settings", "Уведомления"), ("stats", "Сколько в базе"), ("stop", "Выключить"))])
     log.info("Бот @%s запущен", me.username)
     task = asyncio.create_task(service.loop(bot, me.username))
     try:

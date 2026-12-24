@@ -1,4 +1,4 @@
-import { Bell, ChartNoAxesColumn, Compass, Ellipsis, Gem, Heart, History, Radar, Search, Settings, Star, TowerControl } from "lucide-react";
+import { Bell, ClipboardCheck, ChartNoAxesColumn, Compass, Ellipsis, Gem, Heart, History, Radar, Search, Settings, Star, TowerControl } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
@@ -7,12 +7,12 @@ import { ago, plural } from "../lib";
 import { Sheet, useToast } from "./ui";
 
 const NAV = [
-  { to: "/", label: "Обзор", icon: Compass }, { to: "/giveaways", label: "Конкурсы", icon: Search }, { to: "/stars", label: "Telegram Stars", icon: Star },
+  { to: "/", label: "Обзор", icon: Compass }, { to: "/giveaways", label: "Конкурсы", icon: Search }, { to: "/ready", label: "Готовы к участию", icon: ClipboardCheck }, { to: "/stars", label: "Telegram Stars", icon: Star },
   { to: "/nft", label: "NFT Gifts", icon: Gem }, { to: "/favorites", label: "Избранное", icon: Heart }, { to: "/history", label: "История", icon: History },
   { to: "/stats", label: "Статистика", icon: ChartNoAxesColumn }, { to: "/notifications", label: "Уведомления", icon: Bell }, { to: "/sources", label: "Источники", icon: TowerControl },
   { to: "/settings", label: "Настройки", icon: Settings },
 ];
-const TABS = [0, 1, 4, 5];
+const TABS = [0, 1, 2, 5];
 
 /** Опрашивает сервер; когда появились новые записи, обновляет открытые списки. */
 export function useScan(since?: string) {
@@ -28,7 +28,7 @@ function LiveUpdates() {
     if (seen.current !== null && data.latest_id > seen.current) {
       const k = data.latest_id - seen.current;
       toast(`${k} ${plural(k, "новый конкурс", "новых конкурса", "новых конкурсов")} в базе`);
-      qc.invalidateQueries({ predicate: (q) => ["list", "stats", "notes"].includes(q.queryKey[0] as string) });
+      qc.invalidateQueries({ predicate: (q) => ["list", "ready", "stats", "notes"].includes(q.queryKey[0] as string) });
     }
     seen.current = data.latest_id;
   }, [data, qc, toast]);
@@ -54,7 +54,7 @@ export default function Layout() {
       </aside>
       <main className="min-w-0 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pt-8 lg:pb-12"><Outlet /></main>
       <nav aria-label="Разделы" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden">
-        {TABS.map((i) => { const { to, label, icon: I } = NAV[i]; return <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `flex min-h-15 flex-col items-center justify-center gap-1 text-[11px] font-medium ${isActive ? "text-violet-ink" : "text-mute"}`}><I size={22} aria-hidden />{label}</NavLink>; })}
+        {TABS.map((i) => { const { to, label, icon: I } = NAV[i]; return <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `flex min-h-15 flex-col items-center justify-center gap-1 text-[11px] font-medium ${isActive ? "text-violet-ink" : "text-mute"}`}><I size={22} aria-hidden />{to === "/ready" ? "Готовы" : label}</NavLink>; })}
         <button type="button" onClick={() => setMore(true)} className="flex min-h-15 flex-col items-center justify-center gap-1 text-[11px] font-medium text-mute"><Ellipsis size={22} aria-hidden />Ещё</button>
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} title="Разделы">

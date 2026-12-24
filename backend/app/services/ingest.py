@@ -150,6 +150,14 @@ def _update(s: Session, g: Giveaway, a: A.Analysis, post: A.RawPost) -> None:
         reassess(s, g)
         if g.verdict == "dangerous" != was:
             notify(s, g, "danger")
+    elif (g.prize_text, g.winners_count, g.conditions, g.required_subs, g.extra_actions) != (a.prize_text, a.winners_count, a.conditions, a.required_subs, a.extra_actions) or (
+        not a.ends_relative and g.ends_at != a.ends_at
+    ):
+        # Текст прежний, но разбор стал точнее: исправляем запись без «изменений» и уведомлений.
+        if a.ends_relative and g.ends_at:
+            a.ends_at, a.ends_raw = g.ends_at, g.ends_raw
+        _apply(s, g, a, post)
+        reassess(s, g)
     if a.finished:
         set_status(s, g, "results", url=g.url)
     else:

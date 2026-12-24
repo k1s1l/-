@@ -96,6 +96,23 @@ class Detail(Card):
     evidence: list[EvidenceOut] = []
 
 
+class StepOut(BaseModel):
+    text: str
+    url: str | None
+
+
+class ReadyCard(Card):
+    conditions: list[str]
+    steps: list[StepOut]
+
+
+class ReadyPage(BaseModel):
+    items: list[ReadyCard]
+    total: int
+    page: int
+    pages: int
+
+
 class Page(BaseModel):
     items: list[Card]
     total: int

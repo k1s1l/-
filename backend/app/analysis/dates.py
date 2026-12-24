@@ -31,12 +31,14 @@ _HOUR_RE = re.compile(r"(?i)(?:\bв|\bо|\bat)\s+(?P<h>[01]?\d|2[0-3])\s*(?:(?P<
 
 _MARK = re.compile(
     r"(?i)итог|результат|подвед|заверш|законч|оконч|конец|финал|розыгрыш состо|дата розыгр|дедлайн|разыгра[еюё]м|разыграют|"
-    r"победител\w* (?:выбер|объяв|определ|назов|узна)|выбер\w* победител|объяв\w* победител|осталось|успе[йв]|длит|"
+    r"победител\w* (?:выбер|объяв|определ|назов|узна)|(?:выбер|определ|назов)\w*\s+(?:\w+\s+){0,2}победител|объяв\w* победител|осталось|успе[йв]|длит|"
     r"підсум|заверш|закінч|кінець|переможц\w* (?:обер|огол|визнач)|оберемо|залишилось|трива|"
     r"\bends?\b|ending|deadline|until|\btill\b|\bby\b|closes?|closing|expires?|winners? (?:will|announced|drawn|picked)|"
     r"draw(?:n|ing)?\b|results?|time left|through"
 )
 _UNTIL = re.compile(r"(?i)(?:\bдо|\bпо|\bуntil|\buntil|\btill|\bby|\bends?:?)\s*(?:конца\s*)?$")
+# «приз нужно забрать до…» и «например, 27 июля» — не срок розыгрыша
+_NOT_END = re.compile(r"(?i)(?:\bзабра(?:ть|ти)|получить приз\w*|отримати приз\w*|claim (?:your|the|their) prize\w*|redeem)[^\n]{0,25}$|(?:например|наприклад|for example|e\.g\.),?\s*$")
 _START = re.compile(r"(?i)(?:\bс|\bз|\bfrom|старт\w*|начал\w*|start\w*|послед\w+ пост\w*)\s*$")
 
 _UNIT = (
@@ -107,7 +109,7 @@ def find_deadline(text: str, published: datetime, lang: str = "ru", now: datetim
 
     def score(start: int, end: int) -> int:
         before, after = text[max(0, start - 70) : start], text[end : end + 45].split("\n")[0]
-        if _START.search(before[-25:]):
+        if _START.search(before[-25:]) or _NOT_END.search(before):
             return 0
         s = 0
         if _UNTIL.search(before):

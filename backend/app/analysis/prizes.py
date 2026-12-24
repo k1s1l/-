@@ -38,6 +38,7 @@ ITEMS = re.compile(
     r"vip-билет\w*|билет\w* (?:на|в) (?!розыгр|участ)\w+|дрон\w*|e-?books?|books?|hoodies?|t-shirts?|game keys?|headphones?|keyboards?|mouse|gpu|rtx ?\d+|monitor|controller)\b"
 )
 _NOT_PRIZE = re.compile(r"(?i)(?:\bза(?: кажд\w+)?|\bот|\bвід|покупк\w*(?: от)?|цена:?|достиг\w*(?: уже)?|флор\w*|стоимост\w*|стоит|сумм\w* от|деп\w*|\bfrom|\bfor every|every|\bper|spend|заказ\w* от)\s*[$€]?$")
+DISCOUNT = re.compile(r"(?i)скидк\w* (?:до )?\d|знижк\w* (?:до )?\d|\d+ ?% off|рыночн\w+ капитал|капитализаци|market cap")
 CONDITION = re.compile(
     r"(?i)подпи[сш]|підпи[сш]|репост|переслать|перешл|поделит|реакц|реакт|\bлайк|вподоб|коммент|комент|пригласи|приглаша|запроси|нажать|нажми|жми|натисн|"
     r"буст|забуст|голосу|голос за|запусти|зарегистр|зареєстр|отправ\w* пост|напи(?:сать|ши)|не отпис|остав(?:ить|ь|ьте)|отмет(?:ить|ь|ьте)|"
@@ -126,7 +127,7 @@ def find_winners(text: str, places: int = 0) -> int | None:
 
 def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
     text = strip_footer(text)
-    lines = [ln for ln in text.split("\n") if ln.strip() and not re.match(r"(?i)\W*(?:купить|продать|обменять|buy|sell) ", ln)]
+    lines = [ln for ln in text.split("\n") if ln.strip() and not re.match(r"(?i)\W*(?:купить|продать|обменять|buy|sell) ", ln) and not DISCOUNT.search(ln)]
     # призы ищем вне строк с условиями: «подпишись на Karina NFT» — это не приз
     body = [ln for ln in lines if not CONDITION.search(ln) or re.search(r"(?i)розыгрыш|разыгр|розігр|giveaway|\bwin\b|приз", ln)]
     btxt = "\n".join(body)
@@ -194,7 +195,7 @@ def extract(text: str, on_telegram: bool = True) -> PrizeInfo:
         n = int(m[1]) if m else 0
         add(Prize("premium", f"{n} × Telegram Premium" if n > 1 else "Telegram Premium", n or None, "PREMIUM"))
 
-    if not items and (m := GIFT_N.search(btxt)) and on_telegram and not NFT.search(m[0]):
+    if not items and (m := GIFT_N.search(btxt)) and on_telegram and not NFT.search(m[0]) and (GIFTS.search(btxt) or not ITEMS.search(btxt)):
         add(Prize("gifts", f"{m[1]} Telegram-подарков" if int(m[1]) > 4 else f"Telegram-подарки × {m[1]}", float(m[1]), "GIFT"))
     elif GIFTS.search(btxt) and not any(p.type == "nft" for p in info.prizes):
         add(Prize("gifts", "Telegram-подарок"))

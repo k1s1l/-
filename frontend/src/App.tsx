@@ -10,6 +10,7 @@ import Favorites from "./pages/Favorites";
 import History from "./pages/History";
 import Home from "./pages/Home";
 import List from "./pages/List";
+import Ready from "./pages/Ready";
 
 const Stats = lazy(() => import("./pages/Stats")), Notifications = lazy(() => import("./pages/Notifications")), Sources = lazy(() => import("./pages/Sources")), Settings = lazy(() => import("./pages/Settings"));
 const wait = <div className="grid h-dvh place-items-center"><Spinner /></div>;
@@ -36,6 +37,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="giveaways" element={<List key="all" title="Конкурсы" sub="По умолчанию показаны те, где ещё можно успеть." />} />
+          <Route path="ready" element={<Ready />} />
           <Route path="stars" element={<List key="stars" title="Telegram Stars" sub="Конкурсы, где среди призов есть звёзды." fixed={{ prize: "stars" }} lockPrize />} />
           <Route path="nft" element={<List key="nft" title="NFT Gifts" sub="Коллекционные подарки Telegram и другие NFT." fixed={{ prize: "nft" }} lockPrize />} />
           <Route path="giveaways/:id" element={<Detail />} />

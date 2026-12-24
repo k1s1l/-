@@ -11,6 +11,7 @@ from ..db import get_db
 from ..models import Evidence, Favorite, Giveaway, GiveawayChange, GiveawayMirror, GiveawayPrize, Source, utcnow
 from ..security import Auth
 from ..services import images
+from ..services import ready as R
 
 router = APIRouter(prefix="/api", dependencies=[Auth])
 DB = Annotated[Session, Depends(get_db)]
@@ -100,6 +101,17 @@ def list_giveaways(db: DB, f: Annotated[Filters, Query()], sort: S.Sort = "newes
     items = db.scalars(select(Giveaway).where(*c).order_by(*ORDER[sort](Giveaway), Giveaway.id.desc()).offset((page - 1) * per_page).limit(per_page)).all()
     favs = _favs(db, [g.id for g in items])
     return {"items": [decorate(g, favs) for g in items], "total": total, "page": page, "pages": max(1, -(-total // per_page))}
+
+
+@router.get("/ready", response_model=S.ReadyPage)
+def list_ready(db: DB, prize: S.PrizeType | None = None, page: Annotated[int, Query(ge=1, le=10_000)] = 1, per_page: Annotated[int, Query(ge=1, le=60)] = 12):
+    """Конкурсы с понятными правилами и сроком, без оплаты и подозрительных условий. Участие остаётся за человеком."""
+    found = [g for g in R.ready(db) if not prize or prize in {g.prize_type, *(p.type for p in g.prizes)}]
+    items = found[(page - 1) * per_page : page * per_page]
+    favs = _favs(db, [g.id for g in items])
+    for g in items:
+        decorate(g, favs).steps = R.steps(g)
+    return {"items": items, "total": len(found), "page": page, "pages": max(1, -(-len(found) // per_page))}
 
 
 def _get(db: Session, gid: int) -> Giveaway:

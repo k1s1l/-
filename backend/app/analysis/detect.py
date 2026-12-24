@@ -21,6 +21,8 @@ PAYOUT = re.compile(
     r"(?:выдал\w*|отправил\w*) (?:все |всем )?приз|prizes? (?:has|have) been (?:sent|delivered|paid)|приз выдали"
 )
 REMINDER = re.compile(r"(?i)^\W*(?:завтра|сегодня|скоро|остал\w+|напомина\w+|ещ[её] есть время|еще успеваешь)[^\n]{0,60}(?:итог|розыгрыш|результат)|в закрепе|в закреп")
+DIGEST = re.compile(r"(?i)^\W*(?:активные|актуальные|все|активні) (?:розыгрыши|конкурсы|розіграші)|подборка (?:розыгрыш|конкурс)")
+DIGEST_ROW = re.compile(r"(?i)\S.{5,}\bитоги\W{0,3}\d{1,2}[ .]")
 NEGATED = re.compile(r"(?i)(?:это )?не (?:является )?(?:розыгрыш|конкурс)\w*[.!]|song contest|конкурс (?:красоты|эссе|на должность|грантов)|scam|мошенни|warning:")
 
 
@@ -28,6 +30,8 @@ def classify(text: str, buttons: list[str] | None = None) -> str | None:
     """giveaway | results | payout | None"""
     buttons = buttons or []
     text = strip_footer(text)
+    if DIGEST.search(text[:200]) or sum(1 for ln in text.split("\n") if DIGEST_ROW.search(ln)) >= 4:
+        return None  # список чужих розыгрышей: сроки и призы в нём от разных конкурсов
     first = CONTEST.search(text)
     if first and first.start() > 350 and first.start() > len(text) * 0.5:
         return None  # розыгрыш упомянут вскользь в конце другой новости

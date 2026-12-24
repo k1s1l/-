@@ -20,6 +20,7 @@ export interface Detail extends Card {
   mirrors: { url: string; source: SourceBrief }[]; evidence: { kind: string; url: string; at: string }[];
 }
 export interface Page<T> { items: T[]; total: number; page: number; pages: number }
+export interface Ready extends Card { conditions: string[]; steps: { text: string; url: string | null }[] }
 export interface Count { key: string; count: number }
 export interface Stats {
   total: number; active: number; ended: number; results: number; stars: number; nft: number; stars_active: number; nft_active: number; new_24h: number;
