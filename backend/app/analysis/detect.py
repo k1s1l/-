@@ -4,11 +4,11 @@ import re
 from .prizes import CONDITION
 from .text import strip_footer
 
-CONTEST = re.compile(r"(?i)розыгрыш|разыгр|розіграш|розігр|конкурс|giveaway|раздач|раздаё|раздае|роздач|raffle|sweepstake|лотере|give ?away|giving away|розыгр")
+CONTEST = re.compile(r"(?i)розыгрыш|разыгр|розіграш|розігр|конкурс|giveaway|раздач|раздаё|раздае|роздач|raffle|sweepstake|лотере|give ?away|giving away|розыгр|\bбот (?:случайно|рандомно|сам) (?:выбер|определ)|\bрандом\w* (?:нфт|nft|подар|гифт|зв[её]зд)")
 WIN = re.compile(r"(?i)\bвыигра|виграй|\bwin\b|чек на \d+")
 CTA = re.compile(
     r"(?i)услови\w* (?:участи|розыгр|конкурс)|условия:|умови|как участвовать|чтобы (?:принять )?участ|для участи|принять участие|участвуй|участвовать|"
-    r"щоб взяти участь|як взяти участь|how to (?:enter|join|participate|win)|to enter|enter (?:here|now|to win)|to participate|join the giveaway|присоединяйся к|приєднуйся"
+    r"щоб взяти участь|як взяти участь|how to (?:enter|join|participate|win)|to enter|enter (?:here|now|to win)|to participate|join the giveaway|присоединяйся к|приєднуйся|(?m:^\W*(?:участвую|беру участь)\W*$)"
 )
 END = re.compile(r"(?i)итоги|результат\w* |призовых мест|победител\w* (?:выбер|объяв|определ|будет|будут)|осталось:|участников:|\d+ победител|среди (?:зрителей|подписчиков)|підсумки|winners? will|\bends?\b|deadline|переможц\w* (?:обер|визнач)")
 RESULTS = re.compile(

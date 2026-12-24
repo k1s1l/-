@@ -42,7 +42,7 @@ def main(path: str) -> None:
         real = [g for g in found if g.source.kind != "gamerpower"]
         bad = s.scalars(select(G).where(act, G.is_demo.is_(False), G.verdict == "dangerous").order_by(G.found_at.desc())).all()
         scanned = s.scalar(select(func.count()).select_from(Source).where(Source.last_scanned_at >= start))
-        broken = s.scalar(select(func.count()).select_from(Source).where(Source.last_scanned_at >= start, Source.last_error.is_not(None)))
+        broken = s.scalar(select(func.count()).select_from(Source).where(Source.last_scanned_at >= start, Source.last_error.contains("публичной ленты нет")))
         mirrors = s.scalar(select(func.count()).select_from(GiveawayMirror)) - b["mirrors"]
         jobs = Counter(dict(s.execute(select(Job.status, func.count()).where(Job.finished_at >= start).group_by(Job.status)).all()))
         why = Counter(x for g in s.scalars(select(G).where(act, G.is_demo.is_(False))) for x in {q.split(":")[0] for q in R.problems(g)})
@@ -63,7 +63,7 @@ def main(path: str) -> None:
             ("Требуют дополнительной проверки", n(act, G.verdict == "review")), ("Недостаточно информации", n(act, G.verdict == "insufficient")), ("Потенциально опасные", len(bad)),
         ):
             p(f"| {label} | {v} |")
-        p(f"\nИсточников проверено: {scanned}, из них с ошибкой: {broken}. Новых источников: {s.scalar(select(func.count()).select_from(Source)) - b['sources']}. Задач выполнено: {jobs['done']}, не удалось: {jobs['failed']}. "
+        p(f"\nИсточников проверено: {scanned}, из них без открытой ленты (группы, боты; отключены автоматически): {broken}. Новых источников: {s.scalar(select(func.count()).select_from(Source)) - b['sources']}. Задач выполнено: {jobs['done']}, не удалось: {jobs['failed']}. "
           f"Изменений в условиях замечено: {s.scalar(select(func.count()).select_from(GiveawayChange).where(GiveawayChange.at >= start))}.\n")
         p("## Готовы к участию\n\nИзвестны приз, срок и правила, а оплаты, личных данных и подозрительных условий не нашлось. Это не гарантия честности организатора. Шаги по каждому есть на сайте в разделе «Готовы к участию».\n")
         for title, gs in (("Розыгрыши", real), ("Бесплатные раздачи игр", games)):

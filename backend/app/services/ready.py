@@ -18,6 +18,8 @@ PRIVATE = re.compile(
     r"passport|(?:credit|bank) card|\bkyc\b|верификаци\w+ личност|social security"
 )
 WALLET = re.compile(r"(?i)кошел[её]к|гаман\w+|\bwallet|\bwalt\b")
+PAID = re.compile(r"(?i)оплачен\w* подписк|подписк\w* оплачен|кажды\w+ куплен")
+EXCHANGE = re.compile(r"(?i)\b(?:bybit|bingx|binance|okx|mexc|bitget|kucoin|htx|gate\.io)\b|\bторгу(?:й|йте|йся)\b|криптобирж")
 MASS = re.compile(r"(?i)рассылк|розсилк|разошл\w+")
 GEO = re.compile(r"(?i)только (?:для )?(?:жител|граждан|резидент)\w*[^\n]{0,40}|тільки (?:для )?(?:мешканц|громадян)\w*[^\n]{0,40}|eligibility:\s*(?:us|usa|canada|uk)\b[^\n.]{0,20}|(?:us|usa|canada) (?:shipping |residents )?only|open to (?:us|usa) residents")
 PAY = re.compile(r"(?i)купленн|покупай|депозит|deposit|пополн|купи(?:ть|те)?\b|покупк|закуп|приобрет|purchase (?:is )?required|оплат|own any|владе(?:ть|лец)|промокод")
@@ -54,10 +56,12 @@ def problems(g: Giveaway) -> list[str]:
     if g.verdict == "dangerous":
         out.append("Признаки мошенничества")
     out += [f["label"] for f in g.flags if f["code"] not in SAFE_FLAGS]
-    if BUILT & set(g.extra_actions) or PAY.search("\n".join(g.conditions)) or re.search(r"(?i)кажды\w+ куплен", text):
+    if BUILT & set(g.extra_actions) or PAY.search("\n".join(g.conditions)) or PAID.search(text):
         out.append("В условиях упомянуты покупка, пополнение или владение товаром")
     if WALLET.search(text):
         out.append("Нужен криптокошелёк")
+    if EXCHANGE.search(text):
+        out.append("Акция криптобиржи: могут потребоваться документы и торговля")
     if MASS.search(text):
         out.append("Просят рассылку")
     if m := GEO.search(text):

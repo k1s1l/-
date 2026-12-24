@@ -46,6 +46,7 @@ def test_ready_list_and_steps(client, db):
 @pytest.mark.parametrize(("extra", "why"), [
     ("3. Подключить криптокошелёк", "кошел"), ("3. Сделать рассылку", "рассылк"), ("3. Пополнить баланс на 100 рублей", "пополнение"),
     ("Только для жителей РБ, 18+", "стране"), ("3. Отправить номер карты", "личные данные"), ("+1 билет за каждые купленные 500 звёзд", "покупк"),
+    ("Участвуют все, у кого оплачена подписка", "покупк"), ("3. Регистрируемся на BingX", "криптобирж"),
 ])
 def test_not_ready(db, extra, why):
     d = (utcnow() + timedelta(days=3)).strftime("%d.%m.%Y")
@@ -77,3 +78,13 @@ def test_new_queries_reach_old_base_once(db):
     db.commit()
     seed(db)
     assert len(db.scalars(select(SearchQuery)).all()) == total - 1
+
+
+@pytest.mark.parametrize(("text", "prize", "winners"), [
+    ("Розыгрыш 5.000 Звезд ⭐️\n\nИтоги утром ☀️\n\nУчаствую ✅", "5 000 Stars", None),
+    ("🎁 РАНДОМ НФТ- БЕСПЛАТНО!\n\n✅ Подписка на канал\n\n🎲 Бот случайно выберет 3 Нфт и 3-ох победителей.\n\nБуст на удачу 🍀", "NFT × 3", 3),
+])
+def test_short_real_posts_are_found(text, prize, winners):
+    a = run(text)
+    assert a and a.kind == "giveaway"
+    assert (a.prize_text, a.winners_count) == (prize, winners)
